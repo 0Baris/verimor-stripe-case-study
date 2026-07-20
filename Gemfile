@@ -34,6 +34,12 @@ gem "image_processing", "~> 1.2"
 
 # Use Rack CORS for handling Cross-Origin Resource Sharing (CORS), making cross-origin Ajax possible
 # gem "rack-cors"
+gem "sidekiq"
+gem "stripe"
+gem "httparty"
+gem "rswag-api"
+gem "rswag-ui"
+gem "dotenv-rails"
 
 group :development, :test do
   # See https://guides.rubyonrails.org/debugging_rails_applications.html#debugging-with-the-debug-gem
@@ -44,6 +50,11 @@ group :development, :test do
 
   # Static analysis for security vulnerabilities [https://brakemanscanner.org/]
   gem "brakeman", require: false
+  gem "rswag-specs"
+  gem "webmock" # testlerde dış servislere gerçek istek gitmesin
+  gem "vcr" # HTTP isteklerini "kaydedip" testte tekrar oynat
+  gem "rspec-rails" # test framework'ü (Rails'in default'u minitest ama rspec daha yaygın, tercih senin)
+  gem "dotenv-rails"
 
   # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
   gem "rubocop-rails-omakase", require: false
