@@ -4,10 +4,10 @@ class CreateNotifications < ActiveRecord::Migration[8.1]
       t.references :business, null: false, foreign_key: true
       t.string :stripe_event_id, null: false
       t.string :stripe_payment_intent_id
-      t.string :customer_phone, null: false
-      t.integer :amount_cents, null: false
-      t.string :currency, default: "USD", null: false
-      t.text :message_body, null: false
+      t.string :customer_phone
+      t.integer :amount_cents
+      t.string :currency, default: "TRY", null: false
+      t.text :message_body
       t.integer :status, null: false, default: 0
       t.string :provider_message_id
       t.string :failure_reason
