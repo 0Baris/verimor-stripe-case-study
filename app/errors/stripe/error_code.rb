@@ -1,0 +1,20 @@
+module StripeIntegration
+  module ErrorCode
+    INVALID_CHECKOUT_AMOUNT = "VALIDATION_ERROR"
+    CHECKOUT_AMOUNT_BELOW_MINIMUM = "CHECKOUT_AMOUNT_BELOW_MINIMUM"
+    ACCOUNT_NOT_CONNECTED = "STRIPE_ACCOUNT_NOT_CONNECTED"
+    CHECKOUT_FAILED = "STRIPE_CHECKOUT_FAILED"
+    CONNECT_STATE_INVALID = "STRIPE_CONNECT_STATE_INVALID"
+    ACCOUNT_ALREADY_CONNECTED = "STRIPE_ACCOUNT_ALREADY_CONNECTED"
+    CONNECTION_FAILED = "STRIPE_CONNECTION_FAILED"
+    INVALID_WEBHOOK_SIGNATURE = "INVALID_WEBHOOK_SIGNATURE"
+    UNKNOWN_WEBHOOK_BUSINESS = "UNKNOWN_BUSINESS"
+    WEBHOOK_PAYMENT_CONFLICT = "PAYMENT_CONFLICT"
+  end
+end
+
+# The Stripe gem already owns the Stripe namespace. This alias lets Zeitwerk
+# map the requested app/errors/stripe path while callers use StripeIntegration.
+module Stripe
+  ErrorCode = StripeIntegration::ErrorCode unless const_defined?(:ErrorCode, false)
+end

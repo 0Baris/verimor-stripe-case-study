@@ -1,0 +1,8 @@
+module Auth
+  module ErrorCode
+    INVALID_TOKEN = "UNAUTHORIZED"
+    INVALID_REQUEST = "INVALID_REQUEST"
+    VALIDATION_ERROR = "VALIDATION_ERROR"
+    OAUTH_INVALID_CLIENT = "invalid_client"
+  end
+end
