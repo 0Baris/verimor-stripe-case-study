@@ -54,10 +54,13 @@ group :development, :test do
   gem "webmock" # testlerde dış servislere gerçek istek gitmesin
   gem "vcr" # HTTP isteklerini "kaydedip" testte tekrar oynat
   gem "rspec-rails" # test framework'ü (Rails'in default'u minitest ama rspec daha yaygın, tercih senin)
-  gem "dotenv-rails"
 
   # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
   gem "rubocop-rails-omakase", require: false
 end
 
 gem "bcrypt", "~> 3.1"
+
+gem "doorkeeper", "~> 5.9"
+gem "sentry-rails"
+gem "sentry-sidekiq"
