@@ -1,0 +1,836 @@
+---
+openapi: 3.0.1
+info:
+  title: Verimor Stripe Case Study API
+  version: v1
+  description: Multi-tenant Stripe → SMS notification bridge
+paths:
+  "/api/v1/businesses":
+    post:
+      summary: Register a business
+      tags:
+      - Businesses
+      description: Creates a business and one-time API credentials. No auth required.
+      parameters: []
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/BusinessRegistration"
+        '422':
+          description: validation error
+          content:
+            application/json:
+              examples:
+                validation_error:
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: The submitted data is invalid
+                      details:
+                        business: Name can't be blank
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          description: registration rate limit exceeded
+          content:
+            application/json:
+              examples:
+                rate_limited:
+                  value:
+                    error:
+                      code: RATE_LIMITED
+                      message: Too many requests. Please retry later.
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+            RateLimit-Limit:
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              schema:
+                type: integer
+            RateLimit-Reset:
+              schema:
+                type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                business:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                      example: Kırtasiye AŞ
+                    sms_sender_name:
+                      type: string
+                      example: KIRTASIYE
+                  required:
+                  - name
+              required:
+              - business
+  "/api/v1/checkout-sessions":
+    post:
+      summary: Create a Checkout Session
+      tags:
+      - Checkout
+      description: Creates a payment Checkout Session for the authenticated Business.
+        The customer phone is collected by Stripe.
+      security:
+      - bearerAuth: []
+      parameters: []
+      responses:
+        '201':
+          description: Checkout Session created
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CheckoutSession"
+        '422':
+          description: Checkout validation or Stripe connection failure
+          content:
+            application/json:
+              examples:
+                checkout_amount_below_minimum:
+                  value:
+                    error:
+                      code: CHECKOUT_AMOUNT_BELOW_MINIMUM
+                      message: The Checkout amount is below the permitted minimum
+                      details:
+                        minimum_amount_cents: 3000
+                stripe_account_not_connected:
+                  value:
+                    error:
+                      code: STRIPE_ACCOUNT_NOT_CONNECTED
+                      message: Connect a Stripe account before creating a Checkout
+                        Session
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: missing or invalid OAuth access token
+          content:
+            application/json:
+              examples:
+                invalid_token:
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Authentication is required
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          description: Business rate limit exceeded
+          content:
+            application/json:
+              examples:
+                rate_limited:
+                  value:
+                    error:
+                      code: RATE_LIMITED
+                      message: Too many requests. Please retry later.
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+            RateLimit-Limit:
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              schema:
+                type: integer
+            RateLimit-Reset:
+              schema:
+                type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                checkout_session:
+                  type: object
+                  properties:
+                    amount_cents:
+                      type: integer
+                      example: 2500
+                  required:
+                  - amount_cents
+              required:
+              - checkout_session
+  "/api/v1/notifications":
+    get:
+      summary: List the current Business notifications
+      tags:
+      - Notifications
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        enum:
+        - pending
+        - sent
+        - failed
+        description: "Optional notification status filter:\n * `pending` \n * `sent`
+          \n * `failed` \n "
+        schema:
+          type: string
+      responses:
+        '200':
+          description: notifications filtered by status
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/Notifications"
+        '400':
+          description: invalid status filter
+          content:
+            application/json:
+              examples:
+                invalid_request:
+                  value:
+                    error:
+                      code: INVALID_REQUEST
+                      message: The request is missing or contains invalid parameters
+                      details:
+                        parameter: status
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: missing or invalid OAuth access token
+          content:
+            application/json:
+              examples:
+                invalid_token:
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Authentication is required
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          description: Business rate limit exceeded
+          content:
+            application/json:
+              examples:
+                rate_limited:
+                  value:
+                    error:
+                      code: RATE_LIMITED
+                      message: Too many requests. Please retry later.
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+            RateLimit-Limit:
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              schema:
+                type: integer
+            RateLimit-Reset:
+              schema:
+                type: integer
+  "/api/v1/oauth/token":
+    post:
+      summary: Issue access token
+      tags:
+      - OAuth
+      description: OAuth2 client_credentials token exchange using a Business client_id
+        + client_secret.
+      parameters: []
+      responses:
+        '200':
+          description: token issued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                    example: oauth_access_token
+                  token_type:
+                    type: string
+                    example: Bearer
+                  expires_in:
+                    type: integer
+                    example: 7200
+                  scope:
+                    type: string
+                    example: api
+                  created_at:
+                    type: integer
+                    example: 1700000000
+                required:
+                - access_token
+                - token_type
+                - expires_in
+        '401':
+          description: invalid credentials
+          content:
+            application/json:
+              examples:
+                invalid_client:
+                  value:
+                    error: invalid_client
+                    error_description: Client authentication failed
+              schema:
+                "$ref": "#/components/schemas/OAuthError"
+        '429':
+          description: token rate limit exceeded
+          content:
+            application/json:
+              examples:
+                rate_limited:
+                  value:
+                    error:
+                      code: RATE_LIMITED
+                      message: Too many requests. Please retry later.
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+            RateLimit-Limit:
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              schema:
+                type: integer
+            RateLimit-Reset:
+              schema:
+                type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                grant_type:
+                  type: string
+                  example: client_credentials
+                client_id:
+                  type: string
+                  example: cid_...
+                client_secret:
+                  type: string
+                  example: csec_...
+              required:
+              - grant_type
+              - client_id
+              - client_secret
+  "/api/v1/sms-template":
+    get:
+      summary: Get the current Business SMS template
+      tags:
+      - SMS Templates
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: template configured
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SmsTemplate"
+        '404':
+          description: template not configured
+          content:
+            application/json:
+              examples:
+                not_found:
+                  value:
+                    error:
+                      code: NOT_FOUND
+                      message: The requested resource was not found
+                      details:
+                        resource: sms_template
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: missing or invalid OAuth access token
+          content:
+            application/json:
+              examples:
+                invalid_token:
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Authentication is required
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          description: Business rate limit exceeded
+          content:
+            application/json:
+              examples:
+                rate_limited:
+                  value:
+                    error:
+                      code: RATE_LIMITED
+                      message: Too many requests. Please retry later.
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+    put:
+      summary: Create or update the current Business SMS template
+      tags:
+      - SMS Templates
+      security:
+      - bearerAuth: []
+      parameters: []
+      responses:
+        '200':
+          description: template saved
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SmsTemplate"
+        '422':
+          description: invalid template
+          content:
+            application/json:
+              examples:
+                validation_error:
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: The submitted data is invalid
+                      details:
+                        sms_template: Sender can't be blank
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          description: Business rate limit exceeded
+          content:
+            application/json:
+              examples:
+                rate_limited:
+                  value:
+                    error:
+                      code: RATE_LIMITED
+                      message: Too many requests. Please retry later.
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                sms_template:
+                  type: object
+                  properties:
+                    sender:
+                      type: string
+                      example: KIRTASIYE
+                    message:
+                      type: string
+                      example: 'Ödemeniz alındı: {tutar} TL'
+                  required:
+                  - sender
+                  - message
+              required:
+              - sms_template
+  "/api/v1/stripe/connect":
+    get:
+      summary: Start Stripe Connect OAuth
+      tags:
+      - StripeConnect
+      description: Creates a short-lived signed state for the authenticated Business
+        and redirects to Stripe.
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: redirect
+        in: query
+        required: false
+        description: Set false to receive authorize_url JSON instead of a browser
+          redirect
+        schema:
+          type: boolean
+      responses:
+        '302':
+          description: redirect to Stripe
+        '200':
+          description: Stripe authorization URL for Swagger
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  authorize_url:
+                    type: string
+                    format: uri
+                required:
+                - authorize_url
+        '401':
+          description: missing or invalid OAuth access token
+          content:
+            application/json:
+              examples:
+                invalid_token:
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Authentication is required
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          description: Business rate limit exceeded
+          content:
+            application/json:
+              examples:
+                rate_limited:
+                  value:
+                    error:
+                      code: RATE_LIMITED
+                      message: Too many requests. Please retry later.
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+  "/api/v1/stripe/connect/callback":
+    get:
+      summary: Stripe Connect OAuth callback
+      tags:
+      - StripeConnect
+      description: Stripe redirects here with an authorization code and a short-lived
+        signed state.
+      parameters:
+      - name: code
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: state
+        in: query
+        required: true
+        description: Short-lived state signed by this application
+        schema:
+          type: string
+      responses:
+        '401':
+          description: invalid or expired state
+          content:
+            application/json:
+              examples:
+                invalid_state:
+                  value:
+                    error:
+                      code: STRIPE_CONNECT_STATE_INVALID
+                      message: The Stripe Connect state is invalid or expired
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '200':
+          description: connected
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/StripeConnection"
+        '422':
+          description: Stripe account is connected to another Business
+          content:
+            application/json:
+              examples:
+                account_already_connected:
+                  value:
+                    error:
+                      code: STRIPE_ACCOUNT_ALREADY_CONNECTED
+                      message: This Stripe account is already connected to another
+                        business
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          description: callback rate limit exceeded
+          content:
+            application/json:
+              examples:
+                rate_limited:
+                  value:
+                    error:
+                      code: RATE_LIMITED
+                      message: Too many requests. Please retry later.
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+  "/api/v1/webhooks/stripe":
+    post:
+      summary: Receive a Stripe event
+      tags:
+      - Webhooks
+      description: Stripe calls this endpoint with a signed POST request. Valid events
+        always receive 202 Accepted, including duplicates.
+      parameters:
+      - name: Stripe-Signature
+        in: header
+        required: true
+        schema:
+          type: string
+      responses:
+        '202':
+          description: accepted paid Checkout event
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/WebhookAccepted"
+        '400':
+          description: invalid signature or tenant
+          content:
+            application/json:
+              examples:
+                invalid_signature:
+                  value:
+                    error:
+                      code: INVALID_WEBHOOK_SIGNATURE
+                      message: The Stripe webhook signature is invalid
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  example: evt_123
+servers:
+- url: "/"
+  description: Current origin, including Cloudflare Tunnel
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: OAuth2 access token
+      description: Obtain this token from POST /api/v1/oauth/token using client_credentials.
+  schemas:
+    ApiError:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          nullable: true
+          description: Optional field-level validation or diagnostic data.
+      required:
+      - code
+      - message
+    Error:
+      type: object
+      properties:
+        error:
+          "$ref": "#/components/schemas/ApiError"
+      required:
+      - error
+    OAuthError:
+      type: object
+      properties:
+        error:
+          type: string
+        error_description:
+          type: string
+      required:
+      - error
+    BusinessRegistration:
+      type: object
+      properties:
+        business:
+          type: object
+          properties:
+            id:
+              type: integer
+              example: 42
+            public_id:
+              type: string
+              format: uuid
+            name:
+              type: string
+              example: Kırtasiye AŞ
+          required:
+          - id
+          - public_id
+          - name
+        client_id:
+          type: string
+          example: client_id_only_shown_once
+        client_secret:
+          type: string
+          example: client_secret_only_shown_once
+        stripe_setup_url:
+          type: string
+          format: uri
+        warning:
+          type: string
+      required:
+      - business
+      - client_id
+      - client_secret
+      - stripe_setup_url
+      - warning
+    SmsTemplate:
+      type: object
+      properties:
+        sms_template:
+          type: object
+          properties:
+            sender:
+              type: string
+              example: KIRTASIYE
+            message:
+              type: string
+              example: 'Ödemeniz alındı: {tutar} TL'
+            active:
+              type: boolean
+              example: true
+          required:
+          - sender
+          - message
+          - active
+      required:
+      - sms_template
+    Notification:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 17
+        status:
+          type: string
+          enum:
+          - pending
+          - sent
+          - failed
+        stripe_payment_intent_id:
+          type: string
+          example: pi_123
+        amount_cents:
+          type: integer
+          example: 1250
+          nullable: true
+        currency:
+          type: string
+          example: TRY
+        sender:
+          type: string
+          example: KIRTASIYE
+          nullable: true
+        sent_at:
+          type: string
+          format: date-time
+          nullable: true
+        failure_reason:
+          type: string
+          nullable: true
+        attempts:
+          type: integer
+          example: 1
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - status
+      - stripe_payment_intent_id
+      - currency
+      - created_at
+    Notifications:
+      type: object
+      properties:
+        notifications:
+          type: array
+          items:
+            "$ref": "#/components/schemas/Notification"
+      required:
+      - notifications
+    CheckoutSession:
+      type: object
+      properties:
+        checkout_session:
+          type: object
+          properties:
+            id:
+              type: string
+              example: cs_test_123
+            url:
+              type: string
+              format: uri
+          required:
+          - id
+          - url
+      required:
+      - checkout_session
+    StripeConnection:
+      type: object
+      properties:
+        status:
+          type: string
+          example: connected
+        stripe_account_id:
+          type: string
+          example: acct_123
+      required:
+      - status
+      - stripe_account_id
+    WebhookAccepted:
+      type: object
+      properties:
+        accepted:
+          type: boolean
+          example: true
+        duplicate:
+          type: boolean
+          example: false
+        ignored:
+          type: boolean
+          example: false
+      required:
+      - accepted
+      - duplicate
+      - ignored
