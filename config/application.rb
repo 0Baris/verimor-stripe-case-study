@@ -1,6 +1,10 @@
 require_relative "boot"
 
 require "rails/all"
+require "digest"
+require_relative "../app/errors/stripe/error_code"
+require_relative "../app/errors/stripe/errors"
+require_relative "../app/middleware/oauth_rate_limit"
 
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.
@@ -10,6 +14,8 @@ module VerimorStripeCs
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 8.1
+    config.filter_parameters += %i[phone customer_phone message message_body customer_details]
+    config.middleware.insert_before 0, OauthRateLimit
 
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
