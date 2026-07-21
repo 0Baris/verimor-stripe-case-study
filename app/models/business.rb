@@ -14,7 +14,6 @@ class Business < ApplicationRecord
 
   validates :name, presence: true
   validates :public_id, presence: true, uniqueness: true
-  validates :stripe_account_id, uniqueness: true, allow_nil: true
 
   private
 

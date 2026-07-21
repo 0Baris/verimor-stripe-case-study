@@ -13,9 +13,8 @@ class StripeWebhookProcessor
     return accepted_ignored unless checkout_completed?
     return accepted_ignored unless session.payment_status == Stripe::EventType::PAID
 
-    business = Business.find_by(public_id: session.metadata["business_id"])
+    business = StripeConnection.find_by(stripe_account_id: @event.account)&.business
     raise StripeIntegration::Errors.unknown_webhook_business unless business
-    raise StripeIntegration::Errors.unknown_webhook_business unless account_matches?(business)
 
     template = business.sms_templates.find_by(event_type: :payment_succeeded, active: true)
     return accepted_ignored unless template
@@ -34,11 +33,6 @@ class StripeWebhookProcessor
 
   def session
     @event.data.object
-  end
-
-  def account_matches?(business)
-    connection = business.stripe_connection
-    connection.present? && @event.account.present? && connection.stripe_account_id == @event.account
   end
 
   def create_notification(business, template, phone)

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_20_224000) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_21_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -19,12 +19,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_20_224000) do
     t.string "name", null: false
     t.string "public_id", null: false
     t.string "sms_sender_name"
-    t.string "stripe_account_id"
     t.text "stripe_api_key_ciphertext"
     t.integer "stripe_connection_type", default: 0, null: false
     t.datetime "updated_at", null: false
     t.index ["public_id"], name: "index_businesses_on_public_id", unique: true
-    t.index ["stripe_account_id"], name: "index_businesses_on_stripe_account_id", unique: true
   end
 
   create_table "notifications", force: :cascade do |t|
