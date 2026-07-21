@@ -106,7 +106,7 @@ paths:
                       code: CHECKOUT_AMOUNT_BELOW_MINIMUM
                       message: The Checkout amount is below the permitted minimum
                       details:
-                        minimum_amount_cents: 3000
+                        minimum_amount_cents: 2500
                 stripe_account_not_connected:
                   value:
                     error:
@@ -209,6 +209,79 @@ paths:
                       message: The request is missing or contains invalid parameters
                       details:
                         parameter: status
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: missing or invalid OAuth access token
+          content:
+            application/json:
+              examples:
+                invalid_token:
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Authentication is required
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '429':
+          description: Business rate limit exceeded
+          content:
+            application/json:
+              examples:
+                rate_limited:
+                  value:
+                    error:
+                      code: RATE_LIMITED
+                      message: Too many requests. Please retry later.
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+            RateLimit-Limit:
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              schema:
+                type: integer
+            RateLimit-Reset:
+              schema:
+                type: integer
+  "/api/v1/notifications/{id}":
+    get:
+      summary: Get one notification with delivery details
+      tags:
+      - Notifications
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Notification ID owned by the authenticated Business
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: notification delivery details
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/NotificationDetails"
+        '404':
+          description: notification belongs to another Business or does not exist
+          content:
+            application/json:
+              examples:
+                not_found:
+                  value:
+                    error:
+                      code: NOT_FOUND
+                      message: The requested resource was not found
+                      details:
               schema:
                 "$ref": "#/components/schemas/Error"
         '401':
@@ -414,17 +487,17 @@ paths:
               schema:
                 "$ref": "#/components/schemas/SmsTemplate"
         '422':
-          description: invalid template
+          description: template is missing the required amount placeholder
           content:
             application/json:
               examples:
-                validation_error:
+                amount_placeholder_required:
                   value:
                     error:
-                      code: VALIDATION_ERROR
-                      message: The submitted data is invalid
+                      code: SMS_TEMPLATE_AMOUNT_PLACEHOLDER_REQUIRED
+                      message: The SMS template must include the {tutar} placeholder
                       details:
-                        sms_template: Sender can't be blank
+                        placeholder: "{tutar}"
               schema:
                 "$ref": "#/components/schemas/Error"
         '429':
@@ -448,22 +521,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                sms_template:
-                  type: object
-                  properties:
-                    sender:
-                      type: string
-                      example: KIRTASIYE
-                    message:
-                      type: string
-                      example: 'Ödemeniz alındı: {tutar} TL'
-                  required:
-                  - sender
-                  - message
-              required:
-              - sms_template
+              "$ref": "#/components/schemas/SmsTemplateRequest"
   "/api/v1/stripe/connect":
     get:
       summary: Start Stripe Connect OAuth
@@ -714,25 +772,55 @@ components:
       - client_secret
       - stripe_setup_url
       - warning
+    SmsTemplateAttributes:
+      type: object
+      description: The single active payment-success SMS template for the authenticated
+        Business.
+      properties:
+        sender:
+          type: string
+          example: KIRTASIYE
+          description: SMS sender name.
+        message:
+          type: string
+          example: 'Ödemeniz alındı: {tutar}'
+          description: 'SMS body. Required: the {tutar} placeholder, rendered as paid
+            amount and currency.'
+          pattern: "\\{tutar\\}"
+        active:
+          type: boolean
+          example: true
+      required:
+      - sender
+      - message
+      - active
+    SmsTemplateRequest:
+      type: object
+      properties:
+        sms_template:
+          "$ref": "#/components/schemas/SmsTemplateInput"
+      required:
+      - sms_template
+    SmsTemplateInput:
+      type: object
+      properties:
+        sender:
+          type: string
+          example: KIRTASIYE
+          description: SMS sender name.
+        message:
+          type: string
+          example: 'Ödemeniz alındı: {tutar}'
+          description: 'Required: use {tutar} for the paid amount and currency.'
+          pattern: "\\{tutar\\}"
+      required:
+      - sender
+      - message
     SmsTemplate:
       type: object
       properties:
         sms_template:
-          type: object
-          properties:
-            sender:
-              type: string
-              example: KIRTASIYE
-            message:
-              type: string
-              example: 'Ödemeniz alındı: {tutar} TL'
-            active:
-              type: boolean
-              example: true
-          required:
-          - sender
-          - message
-          - active
+          "$ref": "#/components/schemas/SmsTemplateAttributes"
       required:
       - sms_template
     Notification:
@@ -780,6 +868,40 @@ components:
       - stripe_payment_intent_id
       - currency
       - created_at
+    NotificationDetails:
+      type: object
+      description: Full delivery record. Phone number and message body are only returned
+        to the notification's owning Business.
+      properties:
+        notification:
+          allOf:
+          - "$ref": "#/components/schemas/Notification"
+          - type: object
+            properties:
+              stripe_event_id:
+                type: string
+                example: evt_123
+              customer_phone:
+                type: string
+                example: "+905551112233"
+                nullable: true
+              message_body:
+                type: string
+                example: 'Ödemeniz alındı: 100.00 TRY'
+                nullable: true
+              provider_message_id:
+                type: string
+                nullable: true
+              updated_at:
+                type: string
+                format: date-time
+            required:
+            - stripe_event_id
+            - customer_phone
+            - message_body
+            - updated_at
+      required:
+      - notification
     Notifications:
       type: object
       properties:
