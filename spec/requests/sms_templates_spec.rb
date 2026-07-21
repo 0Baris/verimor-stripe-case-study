@@ -53,6 +53,9 @@ RSpec.describe "SMS Templates", type: :request do
         schema "$ref" => "#/components/schemas/Error"
         example "application/json", :rate_limited, SwaggerErrorExample.domain(RateLimit::Errors.exceeded)
         header "Retry-After", schema: { type: :integer }
+        header "RateLimit-Limit", schema: { type: :integer }
+        header "RateLimit-Remaining", schema: { type: :integer }
+        header "RateLimit-Reset", schema: { type: :integer }
         let(:Authorization) { "Bearer #{access_token.token}" }
 
         before { stub_const("ApiRateLimiter::BUSINESS", { limit: 0, period: 1.minute }.freeze) }
@@ -67,7 +70,7 @@ RSpec.describe "SMS Templates", type: :request do
       produces "application/json"
       security [ bearerAuth: [] ]
 
-      parameter name: :payload, in: :body, schema: { "$ref" => "#/components/schemas/SmsTemplateRequest" }
+      parameter name: :payload, in: :body, required: true, schema: { "$ref" => "#/components/schemas/SmsTemplateRequest" }
 
       response "200", "template saved" do
         schema "$ref" => "#/components/schemas/SmsTemplate"
@@ -82,13 +85,15 @@ RSpec.describe "SMS Templates", type: :request do
         end
       end
 
-      response "422", "template is missing the required amount placeholder" do
+      response "422", "template validation failed" do
         schema "$ref" => "#/components/schemas/Error"
         example "application/json", :amount_placeholder_required,
           SwaggerErrorExample.domain(
             Sms::Errors.amount_placeholder_required,
             details: { placeholder: SmsTemplate::AMOUNT_PLACEHOLDER },
           )
+        example "application/json", :sms_validation,
+          SwaggerErrorExample.domain(Sms::Errors.validation_error)
         let(:Authorization) { "Bearer #{access_token.token}" }
         let(:payload) { { sms_template: { sender: "KIRTASIYE", message: "Ödemeniz alındı" } } }
 
@@ -103,10 +108,22 @@ RSpec.describe "SMS Templates", type: :request do
         end
       end
 
+      response "401", "missing or invalid OAuth access token" do
+        schema "$ref" => "#/components/schemas/Error"
+        example "application/json", :invalid_token, SwaggerErrorExample.domain(Auth::Errors.invalid_token)
+        let(:Authorization) { nil }
+        let(:payload) { { sms_template: { sender: "KIRTASIYE", message: "Ödemeniz alındı: {tutar}" } } }
+
+        run_test!
+      end
+
       response "429", "Business rate limit exceeded" do
         schema "$ref" => "#/components/schemas/Error"
         example "application/json", :rate_limited, SwaggerErrorExample.domain(RateLimit::Errors.exceeded)
         header "Retry-After", schema: { type: :integer }
+        header "RateLimit-Limit", schema: { type: :integer }
+        header "RateLimit-Remaining", schema: { type: :integer }
+        header "RateLimit-Reset", schema: { type: :integer }
         let(:Authorization) { "Bearer #{access_token.token}" }
         let(:payload) { { sms_template: { sender: "LIMIT", message: "Limited" } } }
 

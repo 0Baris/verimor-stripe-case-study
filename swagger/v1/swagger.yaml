@@ -84,7 +84,7 @@ paths:
       tags:
       - Checkout
       description: Creates a payment Checkout Session for the authenticated Business.
-        The customer phone is collected by Stripe.
+        The customer phone is collected by Stripe. amount_cents must be at least 2500.
       security:
       - bearerAuth: []
       parameters: []
@@ -113,6 +113,12 @@ paths:
                       code: STRIPE_ACCOUNT_NOT_CONNECTED
                       message: Connect a Stripe account before creating a Checkout
                         Session
+                      details:
+                stripe_checkout_failed:
+                  value:
+                    error:
+                      code: STRIPE_CHECKOUT_FAILED
+                      message: Stripe could not create the Checkout Session
                       details:
               schema:
                 "$ref": "#/components/schemas/Error"
@@ -166,11 +172,13 @@ paths:
                   properties:
                     amount_cents:
                       type: integer
+                      minimum: 2500
                       example: 2500
                   required:
                   - amount_cents
               required:
               - checkout_session
+        required: true
   "/api/v1/notifications":
     get:
       summary: List the current Business notifications
@@ -329,7 +337,7 @@ paths:
       tags:
       - OAuth
       description: OAuth2 client_credentials token exchange using a Business client_id
-        + client_secret.
+        + client_secret. Standard form-urlencoded and JSON request bodies are documented.
       parameters: []
       responses:
         '200':
@@ -414,6 +422,24 @@ paths:
               - grant_type
               - client_id
               - client_secret
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                grant_type:
+                  type: string
+                  example: client_credentials
+                client_id:
+                  type: string
+                  example: cid_...
+                client_secret:
+                  type: string
+                  example: csec_...
+              required:
+              - grant_type
+              - client_id
+              - client_secret
+        required: true
   "/api/v1/sms-template":
     get:
       summary: Get the current Business SMS template
@@ -472,6 +498,15 @@ paths:
             Retry-After:
               schema:
                 type: integer
+            RateLimit-Limit:
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              schema:
+                type: integer
+            RateLimit-Reset:
+              schema:
+                type: integer
     put:
       summary: Create or update the current Business SMS template
       tags:
@@ -487,7 +522,7 @@ paths:
               schema:
                 "$ref": "#/components/schemas/SmsTemplate"
         '422':
-          description: template is missing the required amount placeholder
+          description: template validation failed
           content:
             application/json:
               examples:
@@ -498,6 +533,25 @@ paths:
                       message: The SMS template must include the {tutar} placeholder
                       details:
                         placeholder: "{tutar}"
+                sms_validation:
+                  value:
+                    error:
+                      code: VALIDATION_ERROR
+                      message: The submitted data is invalid
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '401':
+          description: missing or invalid OAuth access token
+          content:
+            application/json:
+              examples:
+                invalid_token:
+                  value:
+                    error:
+                      code: UNAUTHORIZED
+                      message: Authentication is required
+                      details:
               schema:
                 "$ref": "#/components/schemas/Error"
         '429':
@@ -517,11 +571,21 @@ paths:
             Retry-After:
               schema:
                 type: integer
+            RateLimit-Limit:
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              schema:
+                type: integer
+            RateLimit-Reset:
+              schema:
+                type: integer
       requestBody:
         content:
           application/json:
             schema:
               "$ref": "#/components/schemas/SmsTemplateRequest"
+        required: true
   "/api/v1/stripe/connect":
     get:
       summary: Start Stripe Connect OAuth
@@ -542,6 +606,11 @@ paths:
       responses:
         '302':
           description: redirect to Stripe
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
         '200':
           description: Stripe authorization URL for Swagger
           content:
@@ -582,6 +651,15 @@ paths:
                 "$ref": "#/components/schemas/Error"
           headers:
             Retry-After:
+              schema:
+                type: integer
+            RateLimit-Limit:
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              schema:
+                type: integer
+            RateLimit-Reset:
               schema:
                 type: integer
   "/api/v1/stripe/connect/callback":
@@ -654,13 +732,24 @@ paths:
             Retry-After:
               schema:
                 type: integer
+            RateLimit-Limit:
+              schema:
+                type: integer
+            RateLimit-Remaining:
+              schema:
+                type: integer
+            RateLimit-Reset:
+              schema:
+                type: integer
   "/api/v1/webhooks/stripe":
     post:
       summary: Receive a Stripe event
       tags:
       - Webhooks
-      description: Stripe calls this endpoint with a signed POST request. Valid events
-        always receive 202 Accepted, including duplicates.
+      description: Stripe calls this endpoint with the raw signed POST body. Tenant
+        resolution uses event.account matched to StripeConnection.stripe_account_id;
+        metadata.business_id is ignored. Valid events always receive 202 Accepted,
+        including duplicates.
       parameters:
       - name: Stripe-Signature
         in: header
@@ -685,6 +774,25 @@ paths:
                       code: INVALID_WEBHOOK_SIGNATURE
                       message: The Stripe webhook signature is invalid
                       details:
+                unknown_business:
+                  value:
+                    error:
+                      code: UNKNOWN_BUSINESS
+                      message: The webhook business could not be resolved
+                      details:
+              schema:
+                "$ref": "#/components/schemas/Error"
+        '409':
+          description: payment is already associated with another Business
+          content:
+            application/json:
+              examples:
+                payment_conflict:
+                  value:
+                    error:
+                      code: PAYMENT_CONFLICT
+                      message: The payment is already associated with another business
+                      details:
               schema:
                 "$ref": "#/components/schemas/Error"
       requestBody:
@@ -692,10 +800,15 @@ paths:
           application/json:
             schema:
               type: object
+              description: Raw Stripe event payload. Stripe-Signature must be computed
+                from the exact bytes of this body.
               properties:
                 id:
                   type: string
                   example: evt_123
+              required:
+              - id
+        required: true
 servers:
 - url: "/"
   description: Current origin, including Cloudflare Tunnel

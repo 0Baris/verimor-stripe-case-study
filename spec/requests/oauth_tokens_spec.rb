@@ -6,11 +6,11 @@ RSpec.describe "OAuth Tokens", type: :request do
   path "/api/v1/oauth/token" do
     post "Issue access token" do
       tags "OAuth"
-      description "OAuth2 client_credentials token exchange using a Business client_id + client_secret."
-      consumes "application/json"
+      description "OAuth2 client_credentials token exchange using a Business client_id + client_secret. Standard form-urlencoded and JSON request bodies are documented."
+      consumes "application/json", "application/x-www-form-urlencoded"
       produces "application/json"
 
-      parameter name: :payload, in: :body, schema: {
+      parameter name: :payload, in: :body, required: true, schema: {
         type: :object,
         properties: {
           grant_type: { type: :string, example: "client_credentials" },

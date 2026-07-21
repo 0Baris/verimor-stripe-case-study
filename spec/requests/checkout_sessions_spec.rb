@@ -21,17 +21,23 @@ RSpec.describe "Checkout Sessions", type: :request do
   path "/api/v1/checkout-sessions" do
     post "Create a Checkout Session" do
       tags "Checkout"
-      description "Creates a payment Checkout Session for the authenticated Business. The customer phone is collected by Stripe."
+      description "Creates a payment Checkout Session for the authenticated Business. The customer phone is collected by Stripe. amount_cents must be at least 2500."
       consumes "application/json"
       produces "application/json"
       security [ bearerAuth: [] ]
 
-      parameter name: :payload, in: :body, schema: {
+      parameter name: :payload, in: :body, required: true, schema: {
         type: :object,
         properties: {
           checkout_session: {
             type: :object,
-            properties: { amount_cents: { type: :integer, example: 2500 } },
+            properties: {
+              amount_cents: {
+                type: :integer,
+                minimum: CheckoutSessionCreator::MINIMUM_AMOUNT_CENTS,
+                example: CheckoutSessionCreator::MINIMUM_AMOUNT_CENTS,
+              }
+            },
             required: [ "amount_cents" ]
           }
         },
@@ -70,6 +76,8 @@ RSpec.describe "Checkout Sessions", type: :request do
           )
         example "application/json", :stripe_account_not_connected,
           SwaggerErrorExample.domain(StripeIntegration::Errors.account_not_connected)
+        example "application/json", :stripe_checkout_failed,
+          SwaggerErrorExample.domain(StripeIntegration::Errors.checkout_failed)
         let(:Authorization) { "Bearer #{access_token.token}" }
         let(:payload) { { checkout_session: { amount_cents: CheckoutSessionCreator::MINIMUM_AMOUNT_CENTS - 1 } } }
 

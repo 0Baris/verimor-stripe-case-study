@@ -26,6 +26,7 @@ RSpec.describe "Stripe Connect", type: :request do
                 description: "Set false to receive authorize_url JSON instead of a browser redirect"
 
       response "302", "redirect to Stripe" do
+        header "Location", schema: { type: :string, format: :uri }
         let(:Authorization) { "Bearer #{access_token.token}" }
 
         before do
@@ -69,6 +70,9 @@ RSpec.describe "Stripe Connect", type: :request do
         schema "$ref" => "#/components/schemas/Error"
         example "application/json", :rate_limited, SwaggerErrorExample.domain(RateLimit::Errors.exceeded)
         header "Retry-After", schema: { type: :integer }
+        header "RateLimit-Limit", schema: { type: :integer }
+        header "RateLimit-Remaining", schema: { type: :integer }
+        header "RateLimit-Reset", schema: { type: :integer }
         let(:Authorization) { "Bearer #{access_token.token}" }
 
         before { stub_const("ApiRateLimiter::BUSINESS", { limit: 0, period: 1.minute }.freeze) }
@@ -160,6 +164,9 @@ RSpec.describe "Stripe Connect", type: :request do
         schema "$ref" => "#/components/schemas/Error"
         example "application/json", :rate_limited, SwaggerErrorExample.domain(RateLimit::Errors.exceeded)
         header "Retry-After", schema: { type: :integer }
+        header "RateLimit-Limit", schema: { type: :integer }
+        header "RateLimit-Remaining", schema: { type: :integer }
+        header "RateLimit-Reset", schema: { type: :integer }
         let(:code) { "ac_limited" }
         let(:state) { "limited" }
 

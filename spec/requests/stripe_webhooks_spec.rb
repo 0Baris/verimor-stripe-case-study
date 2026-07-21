@@ -25,14 +25,16 @@ RSpec.describe "Stripe Webhooks", type: :request do
   path "/api/v1/webhooks/stripe" do
     post "Receive a Stripe event" do
       tags "Webhooks"
-      description "Stripe calls this endpoint with a signed POST request. Valid events always receive 202 Accepted, including duplicates."
+      description "Stripe calls this endpoint with the raw signed POST body. Tenant resolution uses event.account matched to StripeConnection.stripe_account_id; metadata.business_id is ignored. Valid events always receive 202 Accepted, including duplicates."
       consumes "application/json"
       produces "application/json"
 
       parameter name: :"Stripe-Signature", in: :header, type: :string, required: true
-      parameter name: :payload, in: :body, schema: {
+      parameter name: :payload, in: :body, required: true, schema: {
         type: :object,
-        properties: { id: { type: :string, example: "evt_123" } }
+        description: "Raw Stripe event payload. Stripe-Signature must be computed from the exact bytes of this body.",
+        properties: { id: { type: :string, example: "evt_123" } },
+        required: [ "id" ]
       }
 
       response "202", "accepted paid Checkout event" do
@@ -62,6 +64,8 @@ RSpec.describe "Stripe Webhooks", type: :request do
         schema "$ref" => "#/components/schemas/Error"
         example "application/json", :invalid_signature,
           SwaggerErrorExample.domain(StripeIntegration::Errors.invalid_webhook_signature)
+        example "application/json", :unknown_business,
+          SwaggerErrorExample.domain(StripeIntegration::Errors.unknown_webhook_business)
         let(:"Stripe-Signature") { "t=123,v1=invalid" }
 
         before do
@@ -70,6 +74,30 @@ RSpec.describe "Stripe Webhooks", type: :request do
           allow(Stripe::Webhook).to receive(:construct_event).and_raise(
             Stripe::SignatureVerificationError.new("Invalid signature", "t=123,v1=invalid"),
           )
+        end
+
+        run_test!
+      end
+
+      response "409", "payment is already associated with another Business" do
+        schema "$ref" => "#/components/schemas/Error"
+        example "application/json", :payment_conflict,
+          SwaggerErrorExample.domain(StripeIntegration::Errors.webhook_payment_conflict)
+        let(:"Stripe-Signature") { "t=123,v1=test" }
+
+        let!(:other_business) { Business.create!(name: "Conflicting Webhook Business") }
+        let!(:conflicting_notification) do
+          Notification.create!(
+            business: other_business,
+            stripe_event_id: "evt_other_business",
+            stripe_payment_intent_id: "pi_paid",
+          )
+        end
+
+        before do
+          allow(ENV).to receive(:fetch).and_call_original
+          allow(ENV).to receive(:fetch).with("STRIPE_WEBHOOK_SECRET").and_return("whsec_test")
+          allow(Stripe::Webhook).to receive(:construct_event).and_return(stripe_event)
         end
 
         run_test!

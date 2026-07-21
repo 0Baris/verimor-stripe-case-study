@@ -16,6 +16,9 @@ module SwaggerErrorExample
     stripe_account_already_connected: StripeIntegration::Errors.account_already_connected,
     checkout_amount_below_minimum: StripeIntegration::Errors.checkout_amount_below_minimum,
     stripe_invalid_webhook_signature: StripeIntegration::Errors.invalid_webhook_signature,
+    stripe_unknown_webhook_business: StripeIntegration::Errors.unknown_webhook_business,
+    stripe_webhook_payment_conflict: StripeIntegration::Errors.webhook_payment_conflict,
+    stripe_checkout_failed: StripeIntegration::Errors.checkout_failed,
     rate_limited: RateLimit::Errors.exceeded,
   }.freeze
 
