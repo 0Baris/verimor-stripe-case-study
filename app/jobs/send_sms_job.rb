@@ -24,7 +24,7 @@ class SendSmsJob
 
     notification.increment!(:attempts)
     result = Timeout.timeout(SmsProvider.timeout_seconds) do
-      MockSmsSender.call(
+      SmsSenderFactory.call(
         notification:,
         idempotency_key: "notification:#{notification.id}",
       )

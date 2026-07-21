@@ -6,6 +6,6 @@ module SmsProvider
   Result = Struct.new(:provider_message_id, :duplicate?, keyword_init: true)
 
   def self.timeout_seconds
-    ENV.fetch("SMS_PROVIDER_TIMEOUT_SECONDS", 5).to_i
+    [ ENV.fetch("SMS_PROVIDER_TIMEOUT_SECONDS", 5).to_i, 1 ].max
   end
 end
