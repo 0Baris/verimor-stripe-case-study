@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_21_110000) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_23_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -123,6 +123,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_21_110000) do
     t.datetime "updated_at", null: false
     t.index ["business_id"], name: "index_stripe_connections_on_business_id", unique: true
     t.index ["stripe_account_id"], name: "index_stripe_connections_on_stripe_account_id", unique: true
+  end
+
+  create_table "stripe_webhook_deliveries", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "event_type"
+    t.datetime "processed_at"
+    t.string "processing_error"
+    t.text "raw_payload", null: false
+    t.string "status", default: "received", null: false
+    t.string "stripe_account_id"
+    t.string "stripe_event_id"
+    t.text "stripe_signature"
+    t.datetime "updated_at", null: false
+    t.index ["status", "created_at"], name: "index_stripe_webhook_deliveries_on_status_and_created_at"
+    t.index ["stripe_event_id"], name: "index_stripe_webhook_deliveries_on_stripe_event_id"
   end
 
   add_foreign_key "notifications", "businesses"

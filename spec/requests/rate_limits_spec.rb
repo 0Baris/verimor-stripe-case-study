@@ -63,7 +63,9 @@ RSpec.describe "API rate limits", type: :request do
   end
 
   it "does not rate limit the Stripe webhook endpoint" do
-    event = Struct.new(:type, :data).new("invoice.paid", Struct.new(:object).new({}))
+    event = Struct.new(:id, :type, :account, :data).new(
+      "evt_webhook", "invoice.paid", nil, Struct.new(:object).new({}),
+    )
     allow(Stripe::Webhook).to receive(:construct_event).and_return(event)
     allow(ENV).to receive(:fetch).and_call_original
     allow(ENV).to receive(:fetch).with("STRIPE_WEBHOOK_SECRET").and_return("whsec_test")

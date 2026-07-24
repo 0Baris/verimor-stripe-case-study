@@ -49,7 +49,17 @@ RSpec.describe "Stripe Webhooks", type: :request do
 
         run_test! do
           notification = business.notifications.find_by!(stripe_payment_intent_id: "pi_paid")
+          webhook_delivery = StripeWebhookDelivery.last
           expect(SendSmsJob.jobs.map { |job| job["args"] }).to include([ notification.id ])
+          expect(webhook_delivery).to have_attributes(
+            raw_payload: payload.to_json,
+            stripe_signature: "t=123,v1=test",
+            stripe_event_id: "evt_paid",
+            event_type: Stripe::EventType::CHECKOUT_SESSION_COMPLETED,
+            stripe_account_id: "acct_webhook",
+            status: "processed",
+          )
+          expect(webhook_delivery.processed_at).to be_present
           expect(notification).to have_attributes(
             sender: "WEBHOOK",
             customer_phone: "+905551112233",
@@ -119,6 +129,9 @@ RSpec.describe "Stripe Webhooks", type: :request do
     expect(JSON.parse(response.body)).to include("accepted" => true, "duplicate" => true, "ignored" => false)
     expect(business.notifications.where(stripe_payment_intent_id: "pi_paid").count).to eq(1)
     expect(SendSmsJob.jobs.size).to eq(1)
+    expect(StripeWebhookDelivery.where(stripe_event_id: "evt_paid").pluck(:status)).to contain_exactly(
+      "processed", "duplicate",
+    )
   end
 
   it "verifies a genuine Stripe signature before accepting an ignored event" do
@@ -141,6 +154,12 @@ RSpec.describe "Stripe Webhooks", type: :request do
 
     expect(response).to have_http_status(:accepted)
     expect(response.parsed_body).to include("accepted" => true, "ignored" => true)
+    expect(StripeWebhookDelivery.last).to have_attributes(
+      raw_payload: raw_payload,
+      stripe_event_id: "evt_signed",
+      event_type: "invoice.paid",
+      status: "ignored",
+    )
   end
 
   it "rejects a signed payload after its body is changed" do
@@ -167,6 +186,11 @@ RSpec.describe "Stripe Webhooks", type: :request do
       StripeIntegration::ErrorCode::INVALID_WEBHOOK_SIGNATURE,
     )
     expect(Notification.count).to eq(0)
+    expect(StripeWebhookDelivery.last).to have_attributes(
+      raw_payload: mutated_payload,
+      status: "rejected",
+      processing_error: "invalid_signature",
+    )
   end
 
   it "recovers an unqueued notification on Stripe's retry after Redis is unavailable" do

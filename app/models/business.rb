@@ -2,7 +2,7 @@ class Business < ApplicationRecord
   has_one :oauth_application,
     class_name: "Doorkeeper::Application",
     dependent: :destroy,
-    inverse_of: :business
+    inverse_of: :business # iki yönde aynı nesne
   has_one :stripe_connection, dependent: :destroy
   has_many :notifications, dependent: :destroy
   has_many :sms_templates, dependent: :destroy
