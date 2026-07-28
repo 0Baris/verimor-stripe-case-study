@@ -4,7 +4,7 @@
 
 Aktif olarak geliştirdiğim projede NetGSM hesabının açılmasını yaklaşık 2,5–3 aydır bekliyorum. Hesap ve gerçek API bilgileri hazır olmadan dış sağlayıcıya güvenilir bir entegrasyon testi yapmak mümkün değildi.
 
-Bu nedenle SMS gönderimini ertelemek yerine `MockSmsSender` kullandım. Mock servis yalnızca test kolaylığı için yazılmış bir stub değildir; gerçek bir SMS sender gibi aynı servis sözleşmesini uygular. Böylece webhook, Sidekiq job, retry, idempotency ve Notification durum akışı gerçek sağlayıcıdan bağımsız olarak test edilebilir.
+Bu nedenle SMS gönderimini ertelemek yerine `MockSmsSender` katmanını kullandım. Mock servis yalnızca test kolaylığı için yazılmış bir stub değildir; gerçek bir SMS sender gibi aynı servis sözleşmesini uygular. Böylece webhook, Sidekiq job, retry, idempotency ve Notification durum akışı gerçek sağlayıcıdan bağımsız olarak test edilebilir.
 
 ## Mevcut akış
 
@@ -13,8 +13,11 @@ Stripe webhook
   → Notification
   → SendSmsJob
   → SmsSenderFactory
+  → VerimorSmsSender
   → MockSmsSender
 ```
+
+Uygulama dışarıdan Verimor servisi gibi davranır. `VerimorSmsSender` şu anda aynı sender sözleşmesini koruyarak gerçek HTTP çağrısı yerine `MockSmsSender` delegasyonu yapar.
 
 `SendSmsJob` kuyruğa yalnızca Notification ID’sini koyar. Telefon numarası ve mesaj gövdesi job payload’ına yazılmaz.
 
@@ -27,9 +30,9 @@ Gönderim davranışı gerçek provider akışına göre modellenmiştir:
 - Kalıcı provider hatası Notification’ı hemen `failed` yapar.
 - Retry denemeleri tükenirse Notification `failed` yapılır ve failure reason kaydedilir.
 
-## Gelecekte `VerimorSmsSender` nasıl eklenir?
+## Gerçek Verimor API’si geldiğinde nasıl eklenir?
 
-Gerçek provider geldiğinde webhook veya Notification akışını değiştirmeye gerek yoktur. Yeni adapter, `MockSmsSender` ile aynı sözleşmeyi uygulamalıdır:
+Gerçek credential geldiğinde webhook veya Notification akışını değiştirmeye gerek yoktur. Mevcut `VerimorSmsSender` adapter’ı, `MockSmsSender` delegasyonu yerine HTTP çağrısını aynı sözleşmeyle uygulamalıdır:
 
 ```ruby
 VerimorSmsSender.call(
@@ -47,7 +50,7 @@ Adapter aşağıdaki kurallara uymalıdır:
 5. Kalıcı HTTP 4xx hatalarında `SmsProvider::PermanentError` raise eder.
 6. Telefon numarası ve SMS metnini loglara veya Sentry tag’lerine yazmaz.
 
-Entegrasyon tamamlandığında yalnızca `SmsSenderFactory` içindeki sender yönlendirmesi değiştirilir:
+Entegrasyon tamamlandığında yalnızca `VerimorSmsSender` içindeki delegasyon değiştirilir:
 
 ```ruby
 VerimorSmsSender.call(notification:, idempotency_key:)
@@ -57,7 +60,7 @@ VerimorSmsSender.call(notification:, idempotency_key:)
 
 ## Test yaklaşımı
 
-`VerimorSmsSender` eklendiğinde gerçek credential olmadan adapter contract testleri yazılmalıdır:
+Gerçek HTTP adapter’ı devreye alındığında credential olmadan adapter contract testleri yazılmalıdır:
 
 - 2xx response → provider message ID.
 - Timeout, 429 ve 5xx → retryable provider exception.
@@ -69,4 +72,4 @@ VerimorSmsSender.call(notification:, idempotency_key:)
 
 **S: SMS gönderiminde neden gerçek bir API kullanmadın?**
 
-**C:** Aktif olarak geliştirdiğim projede NetGSM hesabının açılmasını yaklaşık 2,5–3 aydır bekliyorum. Bu nedenle doğrudan SMS API’siyle test edemedim; SMS akışını güvenilir ve deterministik şekilde mockladım. Şu anda servisimiz `MockSmsSender` olarak çalışıyor. İleride `VerimorSmsSender` aynı sender sözleşmesini uygulayarak devreye alınacak ve webhook, job veya API tarafında ekstra ayar gerekmeyecek.
+**C:** Aktif olarak geliştirdiğim projede NetGSM hesabının açılmasını yaklaşık 2,5–3 aydır bekliyorum. Bu nedenle doğrudan SMS API’siyle test edemedim; dışarıdan Verimor servisi gibi davranan `VerimorSmsSender → MockSmsSender` akışını güvenilir ve deterministik şekilde kurdum. Gerçek credential geldiğinde yalnızca sender adapter’ı HTTP çağrısıyla değişecek; webhook, job veya API tarafında ekstra ayar gerekmeyecek.

@@ -10,18 +10,23 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_23_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_07_27_130000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
   create_table "businesses", force: :cascade do |t|
+    t.boolean "auto_send_credit_waiting_sms", default: false, null: false
     t.datetime "created_at", null: false
+    t.integer "credit_waiting_max_age_seconds", default: 86400, null: false
+    t.integer "demo_credits", default: 0, null: false
+    t.string "email", null: false
     t.string "name", null: false
+    t.string "password_digest", null: false
     t.string "public_id", null: false
     t.string "sms_sender_name"
     t.text "stripe_api_key_ciphertext"
-    t.integer "stripe_connection_type", default: 0, null: false
     t.datetime "updated_at", null: false
+    t.index "lower((email)::text)", name: "index_businesses_on_lower_email", unique: true
     t.index ["public_id"], name: "index_businesses_on_public_id", unique: true
   end
 
@@ -30,6 +35,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_23_120000) do
     t.integer "attempts", default: 0, null: false
     t.bigint "business_id", null: false
     t.datetime "created_at", null: false
+    t.datetime "credit_consumed_at"
     t.string "currency", default: "TRY", null: false
     t.string "customer_phone"
     t.string "failure_reason"
@@ -41,55 +47,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_23_120000) do
     t.string "sms_job_id"
     t.integer "status", default: 0, null: false
     t.string "stripe_event_id", null: false
+    t.string "stripe_event_type", null: false
     t.string "stripe_payment_intent_id", null: false
+    t.string "stripe_resource_id", null: false
     t.datetime "updated_at", null: false
     t.index ["business_id", "stripe_event_id"], name: "index_notifications_on_business_id_and_stripe_event_id", unique: true
+    t.index ["business_id", "stripe_event_type", "stripe_resource_id"], name: "index_notifications_on_business_event_resource", unique: true
     t.index ["business_id"], name: "index_notifications_on_business_id"
-    t.index ["stripe_payment_intent_id"], name: "index_notifications_on_stripe_payment_intent_id", unique: true
-  end
-
-  create_table "oauth_access_grants", force: :cascade do |t|
-    t.bigint "application_id", null: false
-    t.datetime "created_at", null: false
-    t.integer "expires_in", null: false
-    t.text "redirect_uri", null: false
-    t.bigint "resource_owner_id", null: false
-    t.datetime "revoked_at"
-    t.string "scopes", default: "", null: false
-    t.string "token", null: false
-    t.index ["application_id"], name: "index_oauth_access_grants_on_application_id"
-    t.index ["resource_owner_id"], name: "index_oauth_access_grants_on_resource_owner_id"
-    t.index ["token"], name: "index_oauth_access_grants_on_token", unique: true
-  end
-
-  create_table "oauth_access_tokens", force: :cascade do |t|
-    t.bigint "application_id", null: false
-    t.datetime "created_at", null: false
-    t.integer "expires_in"
-    t.string "previous_refresh_token", default: "", null: false
-    t.string "refresh_token"
-    t.bigint "resource_owner_id"
-    t.datetime "revoked_at"
-    t.string "scopes"
-    t.string "token", null: false
-    t.index ["application_id"], name: "index_oauth_access_tokens_on_application_id"
-    t.index ["refresh_token"], name: "index_oauth_access_tokens_on_refresh_token", unique: true
-    t.index ["resource_owner_id"], name: "index_oauth_access_tokens_on_resource_owner_id"
-    t.index ["token"], name: "index_oauth_access_tokens_on_token", unique: true
-  end
-
-  create_table "oauth_applications", force: :cascade do |t|
-    t.bigint "business_id", null: false
-    t.boolean "confidential", default: true, null: false
-    t.datetime "created_at", null: false
-    t.string "name", null: false
-    t.text "redirect_uri", null: false
-    t.string "scopes", default: "", null: false
-    t.string "secret", null: false
-    t.string "uid", null: false
-    t.datetime "updated_at", null: false
-    t.index ["business_id"], name: "index_oauth_applications_on_business_id", unique: true
-    t.index ["uid"], name: "index_oauth_applications_on_uid", unique: true
+    t.index ["stripe_payment_intent_id", "stripe_event_type"], name: "index_notifications_on_payment_and_event_type", unique: true
   end
 
   create_table "sms_templates", force: :cascade do |t|
@@ -114,18 +79,37 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_23_120000) do
     t.index ["key_hash"], name: "index_solid_cache_entries_on_key_hash", unique: true
   end
 
-  create_table "stripe_connections", force: :cascade do |t|
-    t.text "access_token", null: false
+  create_table "stripe_app_link_codes", force: :cascade do |t|
     t.bigint "business_id", null: false
     t.datetime "created_at", null: false
-    t.text "refresh_token"
-    t.string "stripe_account_id", null: false
+    t.datetime "expires_at", null: false
+    t.string "token_digest", null: false
     t.datetime "updated_at", null: false
+    t.datetime "used_at"
+    t.index ["business_id", "used_at"], name: "index_stripe_app_link_codes_on_business_id_and_used_at"
+    t.index ["business_id"], name: "index_stripe_app_link_codes_on_business_id"
+    t.index ["token_digest"], name: "index_stripe_app_link_codes_on_token_digest", unique: true
+  end
+
+  create_table "stripe_connections", force: :cascade do |t|
+    t.text "api_key"
+    t.bigint "business_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "installed_at", null: false
+    t.boolean "livemode", default: false, null: false
+    t.string "scope"
+    t.string "stripe_account_id", null: false
+    t.datetime "uninstalled_at"
+    t.datetime "updated_at", null: false
+    t.string "webhook_public_id", null: false
+    t.text "webhook_signing_secret"
     t.index ["business_id"], name: "index_stripe_connections_on_business_id", unique: true
     t.index ["stripe_account_id"], name: "index_stripe_connections_on_stripe_account_id", unique: true
+    t.index ["webhook_public_id"], name: "index_stripe_connections_on_webhook_public_id", unique: true
   end
 
   create_table "stripe_webhook_deliveries", force: :cascade do |t|
+    t.bigint "business_id"
     t.datetime "created_at", null: false
     t.string "event_type"
     t.datetime "processed_at"
@@ -136,14 +120,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_07_23_120000) do
     t.string "stripe_event_id"
     t.text "stripe_signature"
     t.datetime "updated_at", null: false
+    t.index ["business_id", "created_at"], name: "index_webhook_deliveries_on_business_and_created_at"
+    t.index ["business_id"], name: "index_stripe_webhook_deliveries_on_business_id"
     t.index ["status", "created_at"], name: "index_stripe_webhook_deliveries_on_status_and_created_at"
     t.index ["stripe_event_id"], name: "index_stripe_webhook_deliveries_on_stripe_event_id"
   end
 
   add_foreign_key "notifications", "businesses"
-  add_foreign_key "oauth_access_grants", "oauth_applications", column: "application_id"
-  add_foreign_key "oauth_access_tokens", "oauth_applications", column: "application_id"
-  add_foreign_key "oauth_applications", "businesses"
   add_foreign_key "sms_templates", "businesses"
+  add_foreign_key "stripe_app_link_codes", "businesses"
   add_foreign_key "stripe_connections", "businesses"
+  add_foreign_key "stripe_webhook_deliveries", "businesses"
 end

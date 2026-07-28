@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8">
+    <title>Verimor API Docs</title>
+    <link rel="stylesheet" type="text/css" href="./swagger-ui.css">
+    <link rel="icon" type="image/png" href="/brand_icon.png">
+  </head>
+  <body>
+    <div id="swagger-ui"></div>
+    <script src="./swagger-ui-bundle.js"></script>
+    <script src="./swagger-ui-standalone-preset.js"></script>
+    <script>
+      (async function () {
+        const tokenKey = "verimor_swagger_bearer_token";
+
+        const configObject = JSON.parse('<%= config_object.to_json %>');
+        configObject.dom_id = "#swagger-ui";
+        configObject.presets = [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset];
+        configObject.layout = "StandaloneLayout";
+        configObject.withCredentials = false;
+        configObject.requestInterceptor = function (request) {
+          const isApiAuth = request.url.includes("/api/v1/auth/");
+          const isStripeInfrastructure = request.url.includes("/api/v1/stripe/ui/") || request.url.includes("/api/v1/stripe/webhooks/");
+          const token = sessionStorage.getItem(tokenKey);
+          if (token && !isApiAuth && !isStripeInfrastructure) {
+            request.headers = request.headers || {};
+            request.headers.Authorization = "Bearer " + token;
+          }
+          return request;
+        };
+        configObject.responseInterceptor = function (response) {
+          if (Number(response.status) === 401) {
+            sessionStorage.removeItem(tokenKey);
+          }
+          if (response.url && (response.url.includes("/api/v1/auth/login") || response.url.includes("/api/v1/auth/register"))) {
+            try {
+              const payload = JSON.parse(response.body);
+              if (payload.access_token) sessionStorage.setItem(tokenKey, payload.access_token);
+            } catch (_) {}
+          }
+          return response;
+        };
+
+        const ui = SwaggerUIBundle(configObject);
+      })();
+    </script>
+  </body>
+</html>
