@@ -1,19 +1,20 @@
 module Api
   module V1
-    class NotificationsController < ApplicationController
+    class NotificationsController < BaseController
       def index
-        notifications = current_business.notifications.order(created_at: :desc)
+        notifications = NotificationRepository.ordered_for_business(current_business)
         notifications = notifications.public_send(params[:status]) if status_filter?
+        notifications = filter_notifications(notifications)
 
         render json: {
-          notifications: notifications.map { |notification| notification_payload(notification) }
+          notifications: notifications.map { |notification| PortalApiPayloads.notification(notification) }
         }
       end
 
       def show
-        notification = current_business.notifications.find(params[:id])
+        notification = NotificationRepository.find_for_business!(current_business, params[:id])
 
-        render json: { notification: notification_detail_payload(notification) }
+        render json: { notification: PortalApiPayloads.notification(notification, detail: true) }
       end
 
       private
@@ -26,28 +27,12 @@ module Api
         true
       end
 
-      def notification_payload(notification)
-        {
-          id: notification.id,
-          status: notification.status,
-          stripe_payment_intent_id: notification.stripe_payment_intent_id,
-          amount_cents: notification.amount_cents,
-          currency: notification.currency,
-          sender: notification.sender,
-          sent_at: notification.sent_at,
-          failure_reason: notification.failure_reason,
-          attempts: notification.attempts,
-          created_at: notification.created_at,
-        }
-      end
-
-      def notification_detail_payload(notification)
-        notification_payload(notification).merge(
-          stripe_event_id: notification.stripe_event_id,
-          customer_phone: notification.customer_phone,
-          message_body: notification.message_body,
-          provider_message_id: notification.provider_message_id,
-          updated_at: notification.updated_at,
+      def filter_notifications(scope)
+        NotificationRepository.filter(
+          scope,
+          phone: params[:phone],
+          payment_id: params[:payment_id],
+          event_id: params[:event_id],
         )
       end
     end

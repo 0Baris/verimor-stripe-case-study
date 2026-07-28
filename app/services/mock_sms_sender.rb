@@ -1,12 +1,10 @@
 class MockSmsSender
-  IDEMPOTENCY_TTL = 30.days.to_i
-
   class << self
     def call(notification:, idempotency_key:)
       provider_message_id = "mock_#{notification.id}_#{SecureRandom.hex(8)}"
-      redis_key = "mock_sms:idempotency:#{idempotency_key}"
+      redis_key = "#{Sms::Provider::MOCK_IDEMPOTENCY_KEY_PREFIX}#{idempotency_key}"
       created = Sidekiq.redis do |redis|
-        redis.set(redis_key, provider_message_id, "nx", "ex", IDEMPOTENCY_TTL)
+        redis.set(redis_key, provider_message_id, "nx", "ex", Sms::Provider::IDEMPOTENCY_TTL_SECONDS)
       end
 
       remember(redis_key)

@@ -14,15 +14,22 @@ class SmsTemplateUpsert
   def call
     raise Sms::Errors.validation_error if @sender.blank? || @message.blank?
     raise Sms::Errors.amount_placeholder_required(
-      details: { placeholder: SmsTemplate::AMOUNT_PLACEHOLDER },
-    ) unless @message.include?(SmsTemplate::AMOUNT_PLACEHOLDER)
+      details: { placeholder: Sms::Template::AMOUNT_PLACEHOLDER },
+    ) unless @message.include?(Sms::Template::AMOUNT_PLACEHOLDER)
 
     template = nil
 
     ActiveRecord::Base.transaction do
-      @business.update!(sms_sender_name: @sender)
-      template = @business.sms_templates.find_or_initialize_by(event_type: :payment_succeeded)
-      template.update!(body: @message, active: true)
+      BusinessRepository.update!(@business, sms_sender_name: @sender)
+      template = SmsTemplateRepository.find_or_initialize_by_event_type(
+        business: @business,
+        event_type: :payment_succeeded,
+      )
+      SmsTemplateRepository.update!(
+        business: @business,
+        template:,
+        attributes: { body: @message, active: true },
+      )
     end
 
     Result.new(template:, success?: true)

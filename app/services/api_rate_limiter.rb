@@ -1,10 +1,11 @@
 class ApiRateLimiter
   Result = Data.define(:allowed?, :limit, :remaining, :retry_after)
 
-  PUBLIC_CALLBACK = { limit: 60, period: 1.minute }.freeze
-  REGISTRATION = { limit: 5, period: 1.minute }.freeze
-  TOKEN = { limit: 10, period: 1.minute }.freeze
-  BUSINESS = { limit: 60, period: 1.minute }.freeze
+  PUBLIC_CALLBACK = RateLimit::Policy::PUBLIC_CALLBACK
+  REGISTRATION = RateLimit::Policy::REGISTRATION
+  SESSION_LOGIN = RateLimit::Policy::SESSION_LOGIN
+  BUSINESS = RateLimit::Policy::BUSINESS
+  STRIPE_UI = RateLimit::Policy::STRIPE_UI
 
   LUA_SCRIPT = <<~LUA.freeze
     local count = redis.call("INCR", KEYS[1])

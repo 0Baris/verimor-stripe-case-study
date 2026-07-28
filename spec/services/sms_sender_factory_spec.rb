@@ -11,8 +11,8 @@ RSpec.describe SmsSenderFactory do
     )
   end
 
-  it "uses MockSmsSender" do
-    expect(MockSmsSender).to receive(:call).with(
+  it "uses the simulated Verimor sender" do
+    expect(VerimorSmsSender).to receive(:call).with(
       notification:,
       idempotency_key: "notification:#{notification.id}",
     ).and_return(SmsProvider::Result.new(provider_message_id: "mock-1", duplicate?: false))
