@@ -2,5 +2,6 @@ module Notifications
   module ErrorCode
     VALIDATION_ERROR = "VALIDATION_ERROR"
     NOT_FOUND = "NOT_FOUND"
+    INSUFFICIENT_DEMO_CREDITS = "INSUFFICIENT_DEMO_CREDITS"
   end
 end
