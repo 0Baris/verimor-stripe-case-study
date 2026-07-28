@@ -1,5 +1,5 @@
 class CheckoutSessionCreator
-  MINIMUM_AMOUNT_CENTS = 2500
+  MINIMUM_AMOUNT_CENTS = StripeIntegration::Checkout::MINIMUM_AMOUNT_CENTS
 
   Result = Struct.new(:session, :success?, keyword_init: true)
 
@@ -15,9 +15,10 @@ class CheckoutSessionCreator
   def call
     raise StripeIntegration::Errors.invalid_checkout_amount unless @amount_cents.positive?
     raise StripeIntegration::Errors.checkout_amount_below_minimum(
-      details: { minimum_amount_cents: MINIMUM_AMOUNT_CENTS },
-    ) if @amount_cents < MINIMUM_AMOUNT_CENTS
+      details: { minimum_amount_cents: StripeIntegration::Checkout::MINIMUM_AMOUNT_CENTS },
+    ) if @amount_cents < StripeIntegration::Checkout::MINIMUM_AMOUNT_CENTS
     raise StripeIntegration::Errors.account_not_connected unless connection
+    raise StripeIntegration::Errors.api_key_not_configured unless connection.api_key.present?
 
     session = Stripe::Checkout::Session.create(
       {
@@ -25,8 +26,8 @@ class CheckoutSessionCreator
         line_items: [
           {
             price_data: {
-              currency: "try",
-              product_data: { name: "Test payment" },
+              currency: StripeIntegration::Checkout::DEFAULT_CURRENCY,
+              product_data: { name: StripeIntegration::Checkout::DEFAULT_PRODUCT_NAME },
               unit_amount: @amount_cents
             },
             quantity: 1
@@ -35,10 +36,12 @@ class CheckoutSessionCreator
         phone_number_collection: { enabled: true },
         metadata: { business_id: @business.public_id },
         payment_intent_data: { metadata: { business_id: @business.public_id } },
-        success_url: ENV.fetch("CHECKOUT_SUCCESS_URL", "http://localhost:3000/checkout/success"),
-        cancel_url: ENV.fetch("CHECKOUT_CANCEL_URL", "http://localhost:3000/checkout/cancel")
+        success_url: ENV.fetch("CHECKOUT_SUCCESS_URL", "#{StripeIntegration::Checkout::DEFAULT_BASE_URL}#{StripeIntegration::Checkout::SUCCESS_PATH}"),
+        cancel_url: ENV.fetch("CHECKOUT_CANCEL_URL", "#{StripeIntegration::Checkout::DEFAULT_BASE_URL}#{StripeIntegration::Checkout::CANCEL_PATH}")
       },
-      { api_key: connection.access_token },
+      {
+        api_key: connection.api_key,
+      },
     )
 
     Result.new(session:, success?: true)
@@ -53,7 +56,7 @@ class CheckoutSessionCreator
   private
 
   def connection
-    @connection ||= @business.stripe_connection
+    @connection ||= StripeConnectionRepository.active_for_business(@business)
   end
 
   def stripe_error_code(error)

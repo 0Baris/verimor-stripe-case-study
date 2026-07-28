@@ -1,6 +1,6 @@
 module Api
   module V1
-    class CheckoutSessionsController < ApplicationController
+    class CheckoutSessionsController < BaseController
       def create
         result = CheckoutSessionCreator.call(
           business: current_business,

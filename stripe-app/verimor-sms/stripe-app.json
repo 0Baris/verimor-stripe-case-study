@@ -1,0 +1,67 @@
+{
+  "$schema": "https://stripe.com/stripe-app.schema.json",
+  "id": "verimor-testing",
+  "name": "Verimor",
+  "version": "0.1.13",
+  "icon": "./brand_icon.png",
+  "ui_extension": {
+    "views": [
+      {
+        "viewport": "stripe.dashboard.home.overview",
+        "component": "Home"
+      },
+      {
+        "viewport": "stripe.dashboard.customer.list",
+        "component": "Customers"
+      },
+      {
+        "viewport": "stripe.dashboard.customer.detail",
+        "component": "CustomerDetails"
+      }
+    ],
+    "content_security_policy": {
+      "connect-src": [
+        "https://stray-starter-parameter.ngrok-free.dev/api/v1/stripe/ui/"
+      ],
+      "purpose": "Verimor paneli Stripe hesabının entegrasyon ve SMS durumunu göstermek için backend’e bağlanır."
+    }
+  },
+  "extensions": null,
+  "permissions": [
+    {
+      "permission": "event_read",
+      "purpose": "Successful payments are used to trigger SMS notifications"
+    },
+    {
+      "permission": "checkout_session_read",
+      "purpose": "Read Checkout Session data required for paid payment notifications"
+    },
+    {
+      "permission": "connected_account_read",
+      "purpose": "Verify the connected Stripe account before saving its restricted API key"
+    },
+    {
+      "permission": "checkout_session_write",
+      "purpose": "Create Checkout Sessions for payment and SMS testing"
+    },
+    {
+      "permission": "payment_intent_write",
+      "purpose": "Attach payment metadata needed for payment notification processing"
+    },
+    {
+      "permission": "product_write",
+      "purpose": "Create inline product data for Checkout Sessions"
+    },
+    {
+      "permission": "plan_write",
+      "purpose": "Create inline price data for Checkout Sessions"
+    }
+  ],
+  "constants": {
+    "API_BASE": "https://stray-starter-parameter.ngrok-free.dev",
+    "PORTAL_BASE": "https://stray-starter-parameter.ngrok-free.dev"
+  },
+  "distribution_type": "private",
+  "stripe_api_access_type": "restricted_api_key",
+  "sandbox_install_compatible": true
+}

@@ -1,1 +1,1 @@
-Stripe.api_key = ENV["STRIPE_SECRET_KEY"]
+# Stripe credentials are supplied per Business through encrypted StripeConnection records.

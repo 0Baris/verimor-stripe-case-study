@@ -40,6 +40,7 @@ Rails.application.configure do
 
   # Cloudflare Quick Tunnels assign a random trycloudflare.com subdomain.
   config.hosts << /\A[a-z0-9-]+\.trycloudflare\.com\z/
+  config.hosts << /\A[a-z0-9-]+\.ngrok-free\.dev\z/
 
   # Print deprecation notices to the Rails logger.
   config.active_support.deprecation = :log

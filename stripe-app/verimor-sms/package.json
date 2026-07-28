@@ -1,0 +1,23 @@
+{
+  "name": "verimor",
+  "version": "0.1.0",
+  "description": "Verimor Stripe Dashboard extension",
+  "private": true,
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@stripe/ui-extension-sdk": "^9.0.0",
+    "stripe": "^13.4.0"
+  },
+  "engines": {
+    "node": ">=14"
+  },
+  "scripts": {
+    "lint": "eslint --ext ts,tsx src",
+    "test": "jest"
+  },
+  "devDependencies": {
+    "@stripe/ui-extension-tools": "^0.0.1",
+    "@types/jest": "^27.5.2",
+    "@types/react": "^17.0.2"
+  }
+}
