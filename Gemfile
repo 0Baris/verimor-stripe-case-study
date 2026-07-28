@@ -60,7 +60,7 @@ group :development, :test do
 end
 
 gem "bcrypt", "~> 3.1"
+gem "jwt", "~> 2.10"
 
-gem "doorkeeper", "~> 5.9"
 gem "sentry-rails"
 gem "sentry-sidekiq"

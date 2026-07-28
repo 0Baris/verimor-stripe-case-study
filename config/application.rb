@@ -4,7 +4,6 @@ require "rails/all"
 require "digest"
 require_relative "../app/errors/stripe/error_code"
 require_relative "../app/errors/stripe/errors"
-require_relative "../app/middleware/oauth_rate_limit"
 
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.
@@ -15,7 +14,16 @@ module VerimorStripeCs
     # Initialize configuration defaults for originally generated Rails version.
     config.load_defaults 8.1
     config.filter_parameters += %i[phone customer_phone message message_body customer_details]
-    config.middleware.insert_before 0, OauthRateLimit
+    config.middleware.use ActionDispatch::Cookies
+    config.middleware.use ActionDispatch::Session::CookieStore,
+      key: "_verimor_stripe_cs_session",
+      httponly: true,
+      same_site: :lax,
+      secure: Rails.env.production?
+    config.middleware.use ActionDispatch::Flash
+    # PUT/PATCH forms also expose backwards-compatible POST routes. Keep the
+    # CSRF token session-bound instead of binding it to one HTTP method.
+    config.action_controller.per_form_csrf_tokens = false
 
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
@@ -30,9 +38,11 @@ module VerimorStripeCs
     # config.time_zone = "Central Time (US & Canada)"
     # config.eager_load_paths << Rails.root.join("extras")
 
-    # Only loads a smaller set of middleware suitable for API only apps.
-    # Middleware like session, flash, cookies can be added back manually.
-    # Skip views, helpers and assets when generating a new resource.
-    config.api_only = true
+    # The portal and JSON API share one Rails session/CSRF boundary.
+    config.api_only = false
+
+    config.after_initialize do
+      ApiToken.validate_configuration!
+    end
   end
 end
