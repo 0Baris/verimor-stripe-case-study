@@ -1,0 +1,174 @@
+<div class="d-flex flex-column gap-4">
+  <section>
+    <p class="text-primary fw-semibold mb-2">Verimor paneli</p>
+    <h1 class="display-6 fw-bold mb-2">Hoş geldin, <%= current_business.name %></h1>
+    <p class="text-secondary mb-0">Stripe ödemelerini ve SMS teslimatlarını tek yerden takip edin.</p>
+  </section>
+
+  <% total_pending_notifications = @pending_notification_count + @waiting_for_credit_count %>
+  <% if total_pending_notifications.positive? %>
+    <section class="alert alert-info d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3" role="status">
+      <div>
+        <strong><%= Portal::Copy::PENDING_NOTIFICATION_TITLE %></strong>
+        <span class="d-block small"><%= Portal::Copy::PENDING_NOTIFICATION_MESSAGE % { count: total_pending_notifications } %></span>
+      </div>
+      <% if @waiting_for_credit_count.positive? %>
+        <%= link_to Portal::Copy::CREDIT_RETRY.fetch(:VIEW_WAITING), waiting_credit_notifications_path, class: "btn btn-outline-primary btn-sm text-nowrap" %>
+      <% else %>
+        <%= link_to "Bildirimleri görüntüle", notifications_path(status: "pending"), class: "btn btn-outline-primary btn-sm text-nowrap" %>
+      <% end %>
+    </section>
+  <% end %>
+
+  <section class="card portal-card">
+    <div class="card-body p-4">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+          <h2 class="h4 fw-bold mb-1">Entegrasyon kurulumu</h2>
+          <p class="text-secondary small mb-0">Stripe App, API key, webhook ve ilk SMS adımlarını sırayla tamamlayın.</p>
+        </div>
+        <% next_step = @onboarding_steps.find { |step| !step[:complete] } %>
+        <% if next_step&.dig(:path) %><%= link_to "Sonraki adım", next_step[:path], class: "btn btn-sm btn-primary" %><% end %>
+      </div>
+      <div class="row g-2">
+        <% @onboarding_steps.each_with_index do |step, index| %>
+          <div class="col-md-6 col-lg-4">
+            <div class="border rounded-3 p-3 h-100 <%= step[:complete] ? "border-success-subtle bg-success-subtle" : "" %>">
+              <span class="badge <%= step[:complete] ? "text-bg-success" : "text-bg-secondary" %> mb-2"><%= step[:complete] ? "✓" : index + 1 %></span>
+              <span class="small fw-semibold d-block"><%= step[:label] %></span>
+              <span class="small text-secondary"><%= step[:complete] ? "Tamamlandı" : "Bekliyor" %></span>
+            </div>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  </section>
+
+  <% if @waiting_for_credit_count.positive? %>
+    <section class="card portal-card border-warning-subtle">
+      <div class="card-body p-4 d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+        <div>
+          <h2 class="h5 fw-bold mb-1"><%= Portal::Copy::CREDIT_RETRY.fetch(:WAITING_TITLE) %></h2>
+          <p class="text-secondary small mb-0"><%= current_business.auto_send_credit_waiting_sms? ? Portal::Copy::CREDIT_RETRY.fetch(:AUTO_SEND_ENABLED) : Portal::Copy::CREDIT_RETRY.fetch(:AUTO_SEND_DISABLED) %></p>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          <%= link_to Portal::Copy::CREDIT_RETRY.fetch(:VIEW_WAITING), waiting_credit_notifications_path, class: "btn btn-outline-primary text-nowrap" %>
+        </div>
+      </div>
+    </section>
+  <% end %>
+
+  <section class="card portal-card">
+    <div class="card-body p-4 d-flex justify-content-between gap-4 align-items-center flex-wrap">
+      <div>
+        <h2 class="h4 fw-bold">Stripe entegrasyonu</h2>
+        <% if @connection&.active? %>
+          <span class="badge text-bg-success">Bağlı</span>
+          <p class="text-secondary mt-2 mb-0">Account: <%= masked_account_id(@connection.stripe_account_id) %> · <%= @connection.livemode ? "Live" : "Test" %></p>
+        <% else %>
+          <span class="badge text-bg-warning">Bağlı değil</span>
+          <p class="text-secondary mt-2 mb-0"><%= Portal::Copy::INTEGRATION.fetch(:NOT_CONNECTED) %></p>
+        <% end %>
+      </div>
+      <% if @connection&.active? %>
+        <%= link_to "Entegrasyonu yönet", stripe_installation_path, class: "btn btn-outline-primary" %>
+      <% else %>
+        <%= link_to "Stripe’ı entegre et", stripe_install_path, class: "btn btn-primary" %>
+      <% end %>
+    </div>
+  </section>
+
+  <section class="card portal-card">
+    <div class="card-body p-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div>
+        <h2 class="h5 fw-bold mb-1">Demo kredi</h2>
+        <p class="text-secondary small mb-0">Mock SMS gönderiminde her Notification için 1 kredi kullanılır.</p>
+      </div>
+      <div class="d-flex align-items-center gap-3">
+        <span class="display-6 fw-bold"><%= current_business.demo_credits %></span>
+        <div class="d-flex flex-wrap justify-content-end gap-2">
+          <%= button_to Portal::Copy::DEMO_CREDIT_TEST_BUTTON, demo_credits_path, params: { amount: Notifications::DemoCredit::TEST_AMOUNT }, method: :post, class: "btn btn-primary", form: { data: { turbo: false } } %>
+          <%= form_with url: reset_demo_credits_path, method: :post, local: true, class: "d-flex align-items-center gap-2" do |form| %>
+            <%= form.text_field :confirmation, class: "form-control form-control-sm", placeholder: "TEMİZLE", aria: { label: "Kredi silme onayı" }, autocomplete: "off", required: true %>
+            <%= form.submit "Demo kredileri sil", class: "btn btn-outline-danger text-nowrap" %>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card portal-card">
+    <div class="card-body p-4">
+      <h2 class="h4 fw-bold mb-1">Test Checkout oluştur</h2>
+      <p class="text-secondary small">Demo amaçlı gerçek Stripe Checkout event’i üretir.</p>
+      <%= form_with url: portal_checkout_sessions_path, method: :post, local: true, target: "_blank", data: { turbo: false }, class: "row g-3 align-items-end" do |form| %>
+        <div class="col-sm-6 col-md-4">
+          <%= form.label :amount_cents, "Tutar (kuruş)", class: "form-label fw-semibold" %>
+        <%= form.number_field :amount_cents, value: StripeIntegration::Checkout::MINIMUM_AMOUNT_CENTS, min: StripeIntegration::Checkout::MINIMUM_AMOUNT_CENTS, step: 1, class: "form-control", required: true %>
+        </div>
+        <div class="col-auto">
+          <%= form.submit "Checkout’a git", class: "btn btn-primary" %>
+        </div>
+      <% end %>
+    </div>
+  </section>
+
+  <section class="card portal-card">
+    <div class="card-body p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h2 class="h4 fw-bold mb-1">Son webhooklar</h2>
+          <p class="text-secondary small mb-0">Bağlı Stripe hesabından alınan son event’ler.</p>
+        </div>
+        <%= link_to "Tümünü gör", webhooks_path, class: "btn btn-sm btn-outline-primary" %>
+      </div>
+      <% if @webhook_deliveries.empty? %>
+        <p class="text-secondary mb-0">Henüz webhook alınmadı.</p>
+      <% else %>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Event</th><th>Event ID</th><th>Durum</th><th>Zaman</th></tr></thead>
+            <tbody>
+              <% @webhook_deliveries.each do |delivery| %>
+                <tr>
+                  <td><%= link_to (delivery.event_type.presence || "Bilinmiyor"), webhook_path(delivery), class: "text-decoration-none" %></td>
+                  <td class="font-monospace small"><%= delivery.stripe_event_id.presence || "—" %></td>
+                  <td><span class="badge rounded-pill <%= { "processed" => "text-bg-success", "duplicate" => "text-bg-secondary", "ignored" => "text-bg-warning", "rejected" => "text-bg-danger", "failed" => "text-bg-danger" }.fetch(delivery.status, "text-bg-light") %>"><%= webhook_status_label(delivery.status) %></span></td>
+                  <td><%= l(delivery.created_at, format: :short) %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% end %>
+    </div>
+  </section>
+
+  <section class="card portal-card">
+    <div class="card-body p-4">
+      <h2 class="h4 fw-bold mb-1">Son ödemeler ve SMS durumları</h2>
+      <p class="text-secondary small mb-4">Yalnızca bu işletmeye ait kayıtlar gösterilir.</p>
+    <% if @notifications.empty? %>
+      <p class="text-secondary mb-0">Henüz ödeme bildirimi bulunmuyor.</p>
+    <% else %>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Ödeme</th><th>Tutar</th><th>SMS</th><th>Deneme</th><th>Zaman</th><th>Hata</th></tr></thead>
+          <tbody>
+            <% @notifications.each do |notification| %>
+              <tr>
+                <td><%= link_to notification.stripe_payment_intent_id, notification_path(notification), class: "text-decoration-none", target: "_blank", rel: "noopener" %></td>
+                <td><%= notification.amount_cents ? format("%.2f", notification.amount_cents / 100.0) : "—" %> <%= notification.currency %></td>
+                <td><span class="badge rounded-pill <%= status_badge_class(notification.status) %>"><%= status_label(notification.status) %></span></td>
+                <td><%= notification.attempts %></td>
+                <td><%= l(notification.created_at, format: :short) %></td>
+                <td><%= notification.failure_reason.presence || "—" %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+    </div>
+  </section>
+</div>

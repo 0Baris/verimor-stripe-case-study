@@ -1,0 +1,52 @@
+<section class="card portal-card">
+  <div class="card-body p-4 p-lg-5">
+    <p class="text-primary fw-semibold mb-2">Verimor / Stripe</p>
+    <h1 class="display-6 fw-bold">Stripe entegrasyonunu kur</h1>
+    <p class="text-secondary mb-4">Bu işlem, Stripe hesabınızı Verimor’a güvenli biçimde tanıtır. App kurulumu, API erişimi ve webhook doğrulaması birbirinden ayrı adımlardır; her birinin ne işe yaradığını aşağıda görebilirsiniz.</p>
+
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="border rounded-4 p-3 h-100">
+          <span class="badge text-bg-primary mb-3">Adım 1</span>
+          <h2 class="h5 fw-bold">App’i kur</h2>
+          <p class="small text-secondary mb-0">Stripe Dashboard’da Verimor App’i kendi Stripe hesabınıza kurun. Bu kurulum, hangi Stripe izinlerinin kullanılabileceğini belirler; henüz Rails’e ödeme göndermez.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="border rounded-4 p-3 h-100">
+          <span class="badge text-bg-secondary mb-3">Adım 2</span>
+          <h2 class="h5 fw-bold">Hesabı eşleştir</h2>
+          <p class="small text-secondary mb-0">Aşağıdaki tek kullanımlık kod, açık olan Stripe hesabını sizin Verimor Business hesabınıza bağlar. Kod 10 dakika geçerlidir ve yalnızca bir kez kullanılabilir.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="border rounded-4 p-3 h-100">
+          <span class="badge text-bg-secondary mb-3">Adım 3</span>
+          <h2 class="h5 fw-bold">API ve webhook’u tanıt</h2>
+          <p class="small text-secondary mb-0">Restricted API Key backend’in Stripe API’sine erişmesini, webhook signing secret ise gelen event’in gerçekten Stripe’dan geldiğini doğrulamasını sağlar.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-light rounded-4 p-4 mb-4">
+      <div class="text-secondary small mb-2">Stripe App bağlantı kodunuz</div>
+      <div class="display-4 fw-bold font-monospace letter-spacing-wide"><%= @link_code %></div>
+      <div class="text-secondary small mt-2">Geçerlilik: <%= l(@link_record.expires_at, format: :short) %> · Kod kullanıldıktan sonra tekrar geçerli değildir.</div>
+    </div>
+
+    <h2 class="h5 fw-bold">Stripe Dashboard’da ne yapmalısınız?</h2>
+    <ol class="text-secondary ps-3 mb-4">
+      <li class="mb-2"><strong>Apps</strong> bölümünde Verimor App’i açın ve doğru test/live hesabında olduğunuzu kontrol edin.</li>
+      <li class="mb-2">Extension ekranındaki account ID’nin Stripe hesabınızla aynı olduğunu doğrulayın.</li>
+      <li class="mb-2">Bu sayfadaki kodu extension’a girin. Extension, Stripe’ın imzalı hesabı ile kodu backend’e gönderir; Verimor yalnızca bu doğrulanmış hesabı bağlar.</li>
+      <li>Bağlantı tamamlandığında bu sayfa Restricted API Key ve webhook kurulumunu tamamlamanız için açılacaktır.</li>
+    </ol>
+
+    <div class="alert alert-info mb-0">
+      <strong>Neden üç ayrı bilgi var?</strong>
+      <span class="d-block small mt-1"><code>rk_test_...</code> / <code>rk_live_...</code> Stripe API çağrıları içindir. <code>whsec_...</code> yalnız webhook imzasını doğrular. App bağlantı kodu ise bu iki credential’dan farklı olarak sadece Business ile Stripe hesabını eşleştiren kısa ömürlü bir koddur.</span>
+    </div>
+
+    <%= link_to "← Dashboard’a dön", root_path, class: "btn btn-outline-primary mt-4" %>
+  </div>
+</section>

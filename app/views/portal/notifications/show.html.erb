@@ -1,0 +1,61 @@
+<div class="d-flex flex-column gap-4">
+  <section>
+    <p class="text-primary fw-semibold mb-2">Verimor / Bildirim</p>
+    <h1 class="display-6 fw-bold mb-2">Bildirim detayı</h1>
+    <p class="text-secondary mb-0">Bu kayıt yalnızca mevcut Business hesabınıza aittir.</p>
+  </section>
+
+  <section class="card portal-card">
+    <div class="card-body p-4">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="h4 fw-bold mb-0"><%= status_label(@notification.status) %></h2>
+        <span class="badge rounded-pill <%= status_badge_class(@notification.status) %>"><%= status_label(@notification.status) %></span>
+      </div>
+      <div class="row g-3">
+        <div class="col-md-6"><strong>PaymentIntent</strong><p class="font-monospace small mb-0 mt-1"><%= @notification.stripe_payment_intent_id %></p></div>
+        <div class="col-md-6"><strong>Stripe Event</strong><p class="font-monospace small mb-0 mt-1"><%= @notification.stripe_event_id %></p></div>
+        <div class="col-md-6"><strong>Event tipi</strong><p class="mb-0 mt-1"><%= @notification.stripe_event_type %></p></div>
+        <div class="col-md-6"><strong>Kaynak ID</strong><p class="font-monospace small mb-0 mt-1"><%= @notification.stripe_resource_id %></p></div>
+        <div class="col-md-6"><strong>Tutar</strong><p class="mb-0 mt-1"><%= format("%.2f", @notification.amount_cents.to_i / 100.0) %> <%= @notification.currency %></p></div>
+        <div class="col-md-6"><strong>Telefon</strong><p class="mb-0 mt-1"><%= masked_phone(@notification.customer_phone) %></p></div>
+        <div class="col-md-6"><strong>Gönderim zamanı</strong><p class="mb-0 mt-1"><%= @notification.sent_at ? l(@notification.sent_at, format: :long) : "—" %></p></div>
+        <div class="col-md-6"><strong>Deneme sayısı</strong><p class="mb-0 mt-1"><%= @notification.attempts %></p></div>
+        <div class="col-md-6"><strong>Provider message ID</strong><p class="font-monospace small mb-0 mt-1"><%= @notification.provider_message_id.presence || "—" %></p></div>
+        <div class="col-md-6"><strong>Kullanılan demo kredi</strong><p class="mb-0 mt-1"><%= @notification.credit_consumed_at ? l(@notification.credit_consumed_at, format: :short) : "—" %></p></div>
+      </div>
+
+      <hr class="my-4">
+      <h2 class="h5 fw-bold">Mesaj</h2>
+      <pre class="bg-light rounded-3 p-3 small text-wrap"><%= @notification.message_body.presence || "—" %></pre>
+      <p class="small text-danger mb-0"><strong>Failure reason:</strong> <%= @notification.failure_reason.presence || "—" %></p>
+    </div>
+  </section>
+
+  <% if @webhook_delivery %>
+    <section class="card portal-card">
+      <div class="card-body p-4">
+        <h2 class="h5 fw-bold">Webhook teslimatı</h2>
+        <div class="row g-3 small">
+          <div class="col-md-4"><strong>Durum</strong><p class="mb-0 mt-1"><%= webhook_status_label(@webhook_delivery.status) %></p></div>
+          <div class="col-md-4"><strong>Alınma</strong><p class="mb-0 mt-1"><%= l(@webhook_delivery.created_at, format: :long) %></p></div>
+          <div class="col-md-4"><strong>İşlenme</strong><p class="mb-0 mt-1"><%= @webhook_delivery.processed_at ? l(@webhook_delivery.processed_at, format: :long) : "—" %></p></div>
+          <div class="col-12"><strong>Processing reason</strong><p class="mb-0 mt-1"><%= @webhook_delivery.processing_error.presence || "—" %></p></div>
+        </div>
+      </div>
+    </section>
+  <% end %>
+
+  <% if @notification.waiting_for_credit? %>
+    <section class="card portal-card border-warning-subtle">
+      <div class="card-body p-4 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+        <div>
+          <h2 class="h5 fw-bold mb-1"><%= Portal::Copy::CREDIT_RETRY.fetch(:WAITING_TITLE) %></h2>
+          <p class="text-secondary small mb-0"><%= Portal::Copy::CREDIT_RETRY.fetch(:WAITING_DETAIL) %></p>
+        </div>
+        <%= button_to Portal::Copy::CREDIT_RETRY.fetch(:RETRY_SINGLE), retry_credit_notification_path(@notification), method: :post, class: "btn btn-primary text-nowrap", form: { data: { turbo: false } } %>
+      </div>
+    </section>
+  <% end %>
+
+  <%= link_to "← Bildirimlere dön", notifications_path, class: "btn btn-outline-primary align-self-start" %>
+</div>

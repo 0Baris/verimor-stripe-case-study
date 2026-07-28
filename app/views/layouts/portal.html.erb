@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <title>Verimor</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <%= csrf_meta_tags %>
+    <link rel="icon" type="image/png" href="/brand_icon.png">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <style>
+      body { background: #f5f7fb; color: #1d2939; }
+      .portal-brand { letter-spacing: -.04em; }
+      .portal-card { border: 0; border-radius: 1rem; box-shadow: 0 .5rem 1.5rem rgba(16, 24, 40, .06); }
+      .portal-shell { min-height: 100vh; }
+      .portal-sidebar { width: 250px; height: 100vh; position: fixed; inset: 0 auto 0 0; z-index: 1030; overflow: hidden; background: #fff; border-right: 1px solid #e9edf3; padding: 1.5rem 1rem; display: flex; flex-direction: column; }
+      .portal-sidebar-nav { display: flex; flex-direction: column; gap: .35rem; margin-top: 2rem; }
+      .portal-sidebar-link { color: #475467; border-radius: .75rem; padding: .7rem .8rem; font-size: .86rem; font-weight: 600; text-decoration: none; }
+      .portal-sidebar-link:hover, .portal-sidebar-link:focus { color: #0d6efd; background: #f1f6ff; }
+      .portal-sidebar-link.active { color: #0d6efd; background: #eaf2ff; box-shadow: inset 3px 0 0 #0d6efd; }
+      .portal-sidebar-footer { margin-top: auto; border-top: 1px solid #eef1f5; padding-top: 1rem; }
+      .portal-main { min-width: 0; min-height: 100vh; margin-left: 250px; padding: 2rem clamp(1rem, 4vw, 4rem); }
+      .portal-auth-brand { min-height: 64px; border: 1px solid #e9edf3; }
+      .portal-user-tag { color: #344054; background: #f8fafc; border: 1px solid #e4e7ec; border-radius: 999px; font-size: .75rem; font-weight: 700; letter-spacing: .04em; padding: .38rem .65rem; }
+      .auth-card { max-width: 480px; margin: 8vh auto; }
+      .table th { white-space: nowrap; font-size: .75rem; letter-spacing: .05em; text-transform: uppercase; }
+      .table td { white-space: nowrap; vertical-align: middle; }
+      .letter-spacing-wide { letter-spacing: .18em; }
+      @media (max-width: 800px) {
+        .portal-sidebar { width: 220px; }
+        .portal-main { margin-left: 220px; padding: 1.25rem; }
+      }
+      @media (max-width: 600px) {
+        .portal-sidebar { width: 100%; height: auto; position: relative; min-height: auto; overflow: visible; border-right: 0; border-bottom: 1px solid #e9edf3; }
+        .portal-sidebar-nav { margin-top: 1rem; }
+        .portal-main { margin-left: 0; min-height: auto; }
+      }
+    </style>
+  </head>
+  <body>
+    <% if logged_in? %>
+      <div class="portal-shell">
+        <aside class="portal-sidebar">
+          <a class="navbar-brand fw-bold portal-brand d-flex align-items-center gap-2 px-2" href="<%= root_path %>">
+            <img src="/brand_icon.png" alt="" width="36" height="36" class="rounded-circle">
+            <span>Verimor</span>
+          </a>
+          <nav class="portal-sidebar-nav" aria-label="Ana menü">
+            <%= link_to "Dashboard", root_path, class: "portal-sidebar-link #{'active' if portal_nav_active?(:dashboard)}", aria: { current: ("page" if portal_nav_active?(:dashboard)) } %>
+            <%= link_to "Bildirimler", notifications_path, class: "portal-sidebar-link #{'active' if portal_nav_active?(:notifications)}", aria: { current: ("page" if portal_nav_active?(:notifications)) } %>
+            <%= link_to "Kredi bekleyen SMS’ler", waiting_credit_notifications_path, class: "portal-sidebar-link #{'active' if portal_nav_active?(:waiting_for_credit)}", aria: { current: ("page" if portal_nav_active?(:waiting_for_credit)) } %>
+            <%= link_to "Webhooklar", webhooks_path, class: "portal-sidebar-link #{'active' if portal_nav_active?(:webhooks)}", aria: { current: ("page" if portal_nav_active?(:webhooks)) } %>
+            <%= link_to "SMS şablonu", sms_template_path, class: "portal-sidebar-link #{'active' if portal_nav_active?(:sms_template)}", aria: { current: ("page" if portal_nav_active?(:sms_template)) } %>
+            <%= link_to "Stripe entegrasyonu", stripe_installation_path, class: "portal-sidebar-link #{'active' if portal_nav_active?(:stripe)}", aria: { current: ("page" if portal_nav_active?(:stripe)) } %>
+          </nav>
+          <div class="portal-sidebar-footer">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+              <span class="text-secondary small text-truncate"><%= current_business.name %></span>
+            </div>
+            <%= button_to "Çıkış", logout_path, class: "btn btn-outline-danger btn-sm w-100", form: { data: { turbo: false } } %>
+          </div>
+        </aside>
+        <main class="portal-main">
+    <% else %>
+      <div class="container py-4 py-lg-5">
+        <header class="portal-auth-brand bg-white rounded-4 shadow-sm px-3 px-lg-4 mb-4 d-flex align-items-center">
+          <a class="navbar-brand fw-bold portal-brand d-flex align-items-center gap-2" href="<%= login_path %>">
+            <img src="/brand_icon.png" alt="" width="32" height="32" class="rounded-circle">
+            <span>Verimor</span>
+          </a>
+        </header>
+        <main>
+    <% end %>
+
+      <% flash.each do |type, message| %>
+        <% next if type.to_s == "credit_retry_prompt" %>
+        <div class="alert <%= type == "alert" ? "alert-danger" : "alert-success" %>" role="alert"><%= message %></div>
+      <% end %>
+
+      <% if logged_in? && current_business.demo_credits.to_i <= 0 %>
+        <div class="alert alert-warning d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3" role="alert">
+          <div>
+            <strong><%= Portal::Copy::DEMO_CREDIT_WARNING_TITLE %></strong>
+            <span class="d-block small"><%= Portal::Copy::DEMO_CREDIT_WARNING_MESSAGE %></span>
+          </div>
+          <%= button_to Portal::Copy::DEMO_CREDIT_TEST_BUTTON, demo_credits_path, params: { amount: Notifications::DemoCredit::TEST_AMOUNT }, method: :post, class: "btn btn-warning btn-sm text-nowrap", form: { data: { turbo: false } } %>
+        </div>
+      <% end %>
+
+        <%= yield %>
+        </main>
+    <% if logged_in? %>
+      </div>
+    <% else %>
+      </div>
+    <% end %>
+  </body>
+</html>

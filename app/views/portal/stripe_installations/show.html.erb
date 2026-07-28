@@ -1,0 +1,202 @@
+<style>
+  .stripe-settings-page { --stripe-ink: #1d2939; --stripe-muted: #667085; --stripe-line: #e4e7ec; --stripe-surface: #fff; }
+  .stripe-settings-page .stripe-eyebrow { color: #0d6efd; font-size: .76rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .stripe-settings-page .stripe-page-title { color: var(--stripe-ink); letter-spacing: -.035em; }
+  .stripe-settings-page .stripe-page-description { color: var(--stripe-muted); max-width: 66ch; line-height: 1.65; }
+  .stripe-settings-page .stripe-banner { border: 1px solid rgba(25, 135, 84, .18); border-radius: .85rem; padding: .85rem 1rem; }
+  .stripe-settings-page .stripe-status-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
+  .stripe-settings-page .stripe-status-card, .stripe-settings-page .stripe-progress-card, .stripe-settings-page .stripe-summary-card, .stripe-settings-page .stripe-config-card { background: var(--stripe-surface); border: 1px solid var(--stripe-line); border-radius: 1rem; }
+  .stripe-settings-page .stripe-status-card { min-height: 126px; padding: 1rem; }
+  .stripe-settings-page .stripe-step-mark { align-items: center; background: #f2f4f7; border-radius: 50%; color: #667085; display: inline-flex; font-size: .75rem; font-weight: 800; height: 1.65rem; justify-content: center; width: 1.65rem; }
+  .stripe-settings-page .stripe-step-mark.is-complete { background: #d1e7dd; color: #0f5132; }
+  .stripe-settings-page .stripe-status-label { color: var(--stripe-ink); font-size: .92rem; font-weight: 700; }
+  .stripe-settings-page .stripe-status-copy { color: var(--stripe-muted); font-size: .78rem; line-height: 1.5; }
+  .stripe-settings-page .stripe-progress-card { padding: 1rem 1.1rem; }
+  .stripe-settings-page .stripe-progress-card summary { list-style: none; }
+  .stripe-settings-page .stripe-progress-card summary::-webkit-details-marker { display: none; }
+  .stripe-settings-page .stripe-progress-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem 1rem; }
+  .stripe-settings-page .stripe-progress-item { align-items: center; color: #475467; display: flex; font-size: .8rem; gap: .55rem; min-height: 2rem; }
+  .stripe-settings-page .stripe-main-grid { align-items: start; display: grid; gap: 1rem; grid-template-columns: minmax(235px, .78fr) minmax(0, 1.65fr); }
+  .stripe-settings-page .stripe-summary-card { padding: 1.1rem; }
+  .stripe-settings-page .stripe-section-heading { color: var(--stripe-ink); font-size: .95rem; font-weight: 750; }
+  .stripe-settings-page .stripe-summary-row { align-items: flex-start; border-bottom: 1px solid #f0f2f5; display: flex; gap: .7rem; padding: .8rem 0; }
+  .stripe-settings-page .stripe-summary-row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .stripe-settings-page .stripe-summary-icon { align-items: center; background: #f2f4f7; border-radius: .55rem; color: #475467; display: inline-flex; flex: 0 0 1.8rem; font-size: .82rem; font-weight: 800; height: 1.8rem; justify-content: center; }
+  .stripe-settings-page .stripe-summary-label { color: #667085; display: block; font-size: .72rem; margin-bottom: .12rem; }
+  .stripe-settings-page .stripe-summary-value { color: var(--stripe-ink); display: block; font-size: .81rem; font-weight: 650; overflow-wrap: anywhere; }
+  .stripe-settings-page .stripe-config-card { padding: 0; overflow: hidden; }
+  .stripe-settings-page .stripe-credentials-form { display: block; }
+  .stripe-settings-page .stripe-accordion { border-bottom: 1px solid var(--stripe-line); }
+  .stripe-settings-page .stripe-accordion:last-child { border-bottom: 0; }
+  .stripe-settings-page .stripe-accordion summary { align-items: center; cursor: pointer; display: flex; gap: .8rem; list-style: none; padding: 1.05rem 1.2rem; }
+  .stripe-settings-page .stripe-accordion summary::-webkit-details-marker { display: none; }
+  .stripe-settings-page .stripe-accordion summary::after { color: #98a2b3; content: "+"; font-size: 1.25rem; font-weight: 400; margin-left: auto; }
+  .stripe-settings-page .stripe-accordion[open] summary::after { content: "−"; }
+  .stripe-settings-page .stripe-accordion[open] summary { border-bottom: 1px solid #f0f2f5; }
+  .stripe-settings-page .stripe-accordion-body { padding: 1rem 1.2rem 1.2rem; }
+  .stripe-settings-page .stripe-info-box { background: #f8fafc; border: 1px solid #e4e7ec; border-radius: .75rem; color: #475467; font-size: .78rem; line-height: 1.55; padding: .8rem .9rem; }
+  .stripe-settings-page .stripe-danger { border: 1px solid rgba(220, 53, 69, .25); }
+  .stripe-settings-page .stripe-danger summary { color: #b02a37; }
+  .stripe-settings-page .stripe-help { margin-top: 1rem; }
+  .stripe-settings-page code { overflow-wrap: anywhere; }
+  .stripe-settings-page .btn { font-weight: 650; }
+  @media (max-width: 991.98px) {
+    .stripe-settings-page .stripe-main-grid { grid-template-columns: 1fr; }
+    .stripe-settings-page .stripe-progress-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 767.98px) {
+    .stripe-settings-page .stripe-status-grid, .stripe-settings-page .stripe-progress-list { grid-template-columns: 1fr; }
+  }
+</style>
+
+<% api_key_configured = @connection.api_key.present? %>
+<% webhook_configured = @connection.webhook_configured? %>
+<% supported_webhook_events = Stripe::WebhookEvent::TEMPLATE_EVENT_TYPES.keys + [ Stripe::EventType::ACCOUNT_APPLICATION_DEAUTHORIZED ] %>
+
+<section class="stripe-settings-page">
+  <div class="d-flex flex-column flex-lg-row align-items-lg-end justify-content-between gap-3 mb-4">
+    <div>
+      <p class="stripe-eyebrow mb-2">Verimor / Stripe</p>
+      <h1 class="stripe-page-title display-6 fw-bold mb-2">Entegrasyonu yönet</h1>
+      <p class="stripe-page-description mb-0">Stripe App hesabı tanındı. Ödeme oluşturabilmek ve ödeme event’lerini güvenli biçimde alabilmek için aşağıdaki iki credential adımını tamamlayın.</p>
+    </div>
+  </div>
+
+  <div class="alert <%= api_key_configured && webhook_configured ? "alert-success" : "alert-info" %> stripe-banner mb-3" role="status">
+    <div class="d-flex align-items-start gap-2">
+      <span class="stripe-step-mark is-complete" aria-hidden="true">✓</span>
+      <div>
+        <strong><%= api_key_configured && webhook_configured ? Portal::Copy::INTEGRATION.fetch(:READY_TITLE) : Portal::Copy::INTEGRATION.fetch(:SETUP_TITLE) %></strong>
+        <span class="d-block small mt-1"><%= api_key_configured && webhook_configured ? Portal::Copy::INTEGRATION.fetch(:READY_MESSAGE) : Portal::Copy::INTEGRATION.fetch(:SETUP_MESSAGE) %></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="stripe-status-grid mb-3">
+    <div class="stripe-status-card">
+      <div class="d-flex align-items-center gap-2 mb-3"><span class="stripe-step-mark is-complete">✓</span><span class="stripe-status-label">App hesabı</span></div>
+      <p class="stripe-status-copy mb-0">Stripe hesabı Business ile eşleştirildi.</p>
+    </div>
+    <div class="stripe-status-card">
+      <div class="d-flex align-items-center gap-2 mb-3"><span class="stripe-step-mark <%= api_key_configured ? "is-complete" : "" %>"><%= api_key_configured ? "✓" : "2" %></span><span class="stripe-status-label">API erişimi</span></div>
+      <p class="stripe-status-copy mb-0"><%= api_key_configured ? "Restricted API Key doğrulandı." : "Restricted API Key bekleniyor." %></p>
+    </div>
+    <div class="stripe-status-card">
+      <div class="d-flex align-items-center gap-2 mb-3"><span class="stripe-step-mark <%= webhook_configured ? "is-complete" : "" %>"><%= webhook_configured ? "✓" : "3" %></span><span class="stripe-status-label">Webhook doğrulaması</span></div>
+      <p class="stripe-status-copy mb-0"><%= webhook_configured ? "Signing secret kaydedildi." : "Endpoint ve signing secret bekleniyor." %></p>
+    </div>
+  </div>
+
+  <details class="stripe-progress-card mb-3" open>
+    <summary class="d-flex align-items-center gap-2 list-unstyled" style="cursor: pointer;">
+      <span class="stripe-section-heading">Kurulum ilerlemesi</span>
+    </summary>
+    <div class="stripe-progress-list mt-3">
+      <% @onboarding_steps.each_with_index do |step, index| %>
+        <div class="stripe-progress-item"><span class="stripe-step-mark <%= step[:complete] ? "is-complete" : "" %>"><%= step[:complete] ? "✓" : index + 1 %></span><span><%= step[:label] %></span></div>
+      <% end %>
+    </div>
+  </details>
+
+  <div class="stripe-main-grid">
+    <aside class="stripe-summary-card">
+      <h2 class="stripe-section-heading mb-2">Entegrasyon özeti</h2>
+      <div class="stripe-summary-row"><span class="stripe-summary-icon" aria-hidden="true">◎</span><div><span class="stripe-summary-label">Stripe account</span><span class="stripe-summary-value"><%= masked_account_id(@connection.stripe_account_id) %></span></div></div>
+      <div class="stripe-summary-row"><span class="stripe-summary-icon" aria-hidden="true">↗</span><div><span class="stripe-summary-label">API erişim tipi</span><span class="stripe-summary-value"><%= @connection.scope.presence || "—" %></span></div></div>
+      <div class="stripe-summary-row"><span class="stripe-summary-icon" aria-hidden="true">◷</span><div><span class="stripe-summary-label">Mode</span><span class="stripe-summary-value"><%= @connection.livemode ? "Live" : "Test" %></span></div></div>
+      <div class="stripe-summary-row"><span class="stripe-summary-icon" aria-hidden="true">◌</span><div><span class="stripe-summary-label">Kurulum zamanı</span><span class="stripe-summary-value"><%= l(@connection.installed_at, format: :long) %></span></div></div>
+      <div class="stripe-summary-row"><span class="stripe-summary-icon" aria-hidden="true">↻</span><div><span class="stripe-summary-label">Son webhook</span><span class="stripe-summary-value"><%= @last_webhook ? "#{@last_webhook.event_type} · #{@last_webhook.status}" : "—" %></span></div></div>
+      <div class="stripe-summary-row"><span class="stripe-summary-icon" aria-hidden="true">✦</span><div><span class="stripe-summary-label">Son SMS durumu</span><span class="stripe-summary-value"><%= @notifications.first ? status_label(@notifications.first.status) : "—" %></span></div></div>
+      <div class="stripe-summary-row"><span class="stripe-summary-icon" aria-hidden="true">▣</span><div><span class="stripe-summary-label">Son ödeme</span><span class="stripe-summary-value"><%= @notifications.first&.stripe_payment_intent_id || "—" %></span></div></div>
+    </aside>
+
+    <div class="stripe-config-card">
+      <%= form_with url: stripe_credentials_path, method: :post, local: true, class: "stripe-credentials-form" do |form| %>
+        <details class="stripe-accordion" open>
+          <summary><span class="stripe-step-mark <%= api_key_configured ? "is-complete" : "" %>"><%= api_key_configured ? "✓" : "1" %></span><strong>Stripe Restricted API Key</strong></summary>
+          <div class="stripe-accordion-body">
+            <p class="text-secondary small"><%= Portal::Copy::INTEGRATION.fetch(:API_KEY_DESCRIPTION) %> <code>rk_test_...</code> Test/Sandbox, <code>rk_live_...</code> Live ortamını ifade eder. Bu key, Verimor backend’inin Stripe API’sine sizin adınıza istek göndermesini sağlar; webhook event’i üretmez ve webhook imzasının yerini tutmaz.</p>
+            <div class="stripe-info-box mb-3"><strong>Güvenlik:</strong> Key Stripe API ile doğrulanmadan kaydedilmez. Başarılı kayıttan sonra yalnızca maskeli gösterilir; plaintext olarak HTML, log veya Sentry’ye yazılmaz.</div>
+            <% if @connection.api_key.present? %>
+              <p class="small text-success">Key yapılandırıldı: <code><%= masked_api_key(@connection.api_key) %></code></p>
+            <% else %>
+              <p class="small text-warning">API key henüz yapılandırılmadı. Checkout oluşturmak için key gereklidir.</p>
+            <% end %>
+            <%= form.label :stripe_api_key, "Restricted API Key", class: "form-label fw-semibold" %>
+            <%= form.password_field :stripe_api_key, class: "form-control", placeholder: "rk_test_...", autocomplete: "new-password" %>
+          </div>
+        </details>
+
+        <details class="stripe-accordion" open>
+          <summary><span class="stripe-step-mark <%= webhook_configured ? "is-complete" : "" %>"><%= webhook_configured ? "✓" : "2" %></span><strong>Business webhook kurulumu</strong></summary>
+          <div class="stripe-accordion-body">
+            <p class="text-secondary small mb-2"><%= Portal::Copy::INTEGRATION.fetch(:WEBHOOK_DESCRIPTION) %> Restricted API Key burada kullanılmaz. Stripe Dashboard → Workbench → Webhooks bölümünde <strong>Events on your account</strong> seçeneğiyle bir destination oluşturun ve şu event’leri seçin: <code><%= supported_webhook_events.join(", ") %></code>. <code>account.application.deauthorized</code> SMS göndermez; bağlantıyı pasifleştirir.</p>
+            <div class="input-group mb-3">
+              <span class="input-group-text">Endpoint</span>
+              <input id="stripe-webhook-endpoint" class="form-control font-monospace" value="<%= webhook_endpoint_url(@connection) %>" readonly>
+              <button type="button" class="btn btn-outline-secondary" data-copy-target="stripe-webhook-endpoint">Kopyala</button>
+            </div>
+            <div class="stripe-info-box mb-3"><strong>Bu URL neden Business’a özel?</strong><span class="d-block mt-1">Her Business’ın kendi webhook kimliği ve kendi signing secret’ı vardır. Böylece gelen event’in hangi işletmeye ait olduğu URL’den belirlenir; başka bir Business’ın event’i bu bağlantıda kabul edilmez.</span></div>
+            <% if @connection.webhook_configured? %>
+              <p class="small text-success">Signing secret yapılandırıldı: <code><%= masked_webhook_secret(@connection.webhook_signing_secret) %></code></p>
+            <% else %>
+              <p class="small text-warning">Signing secret henüz yapılandırılmadı.</p>
+            <% end %>
+
+            <%= form.label :webhook_signing_secret, "Stripe signing secret", class: "form-label fw-semibold" %>
+            <%= form.password_field :webhook_signing_secret, class: "form-control", placeholder: "whsec_...", autocomplete: "new-password" %>
+            <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mt-3">
+              <small class="text-secondary">Boş bıraktığınız credential mevcut değerini korur. İki credential aynı işlemde doğrulanıp kaydedilir.</small>
+              <%= form.submit "Credential’ları doğrula ve kaydet", class: "btn btn-primary text-nowrap" %>
+            </div>
+          </div>
+        </details>
+      <% end %>
+
+      <details class="stripe-accordion stripe-danger">
+        <summary><span class="stripe-step-mark" style="background: #f8d7da; color: #842029;">!</span><strong>Test entegrasyonunu temizle</strong></summary>
+        <div class="stripe-accordion-body">
+          <p class="small text-secondary">Stripe bağlantısı, API key, webhook secret, link code ve webhook teslimat geçmişi silinir. Business, bildirim ve SMS geçmişiniz korunur.</p>
+          <%= form_with url: stripe_integration_cleanup_path, method: :post, local: true, class: "row g-2 align-items-end" do |form| %>
+            <div class="col-md-5">
+              <%= form.label :confirmation, "Onay için TEMİZLE yazın", class: "form-label small fw-semibold" %>
+              <%= form.text_field :confirmation, class: "form-control", autocomplete: "off", required: true %>
+            </div>
+            <div class="col-auto">
+              <%= form.submit "Stripe entegrasyonunu temizle", class: "btn btn-outline-danger" %>
+            </div>
+          <% end %>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <details class="stripe-config-card stripe-help">
+    <summary><span class="stripe-section-heading">Kurulumdan sonra ne olur?</span></summary>
+    <div class="stripe-accordion-body">
+      <p class="text-secondary small mb-3">Test Checkout tamamlandığında Stripe bu endpoint’e imzalı bir <code>checkout.session.completed</code> gönderir. Verimor imzayı doğrular, ödemeyi bu Business’ın Notification kaydına dönüştürür ve SMS işini Sidekiq kuyruğuna bırakır. Aynı ödeme tekrar gönderilse bile idempotency nedeniyle ikinci SMS oluşturulmaz.</p>
+      <%= link_to "← Dashboard’a dön", root_path, class: "btn btn-outline-primary" %>
+    </div>
+  </details>
+</section>
+
+<script>
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-copy-target]");
+    if (!button) return;
+    var target = document.getElementById(button.dataset.copyTarget);
+    if (!target) return;
+    var original = button.textContent;
+    var done = function () {
+      button.textContent = "Kopyalandı";
+      window.setTimeout(function () { button.textContent = original; }, 1800);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(target.value).then(done);
+      return;
+    }
+    target.select();
+    document.execCommand("copy");
+    done();
+  });
+</script>

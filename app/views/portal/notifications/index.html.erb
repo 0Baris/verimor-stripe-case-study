@@ -1,0 +1,68 @@
+<div class="d-flex flex-column gap-4">
+  <section class="d-flex align-items-start justify-content-between gap-3 flex-wrap">
+    <div>
+      <p class="text-primary fw-semibold mb-2">Verimor paneli</p>
+      <h1 class="display-6 fw-bold mb-2">Bildirimler</h1>
+      <p class="text-secondary mb-0">Yalnızca bu işletmenin ödemelerine ait SMS durumları gösterilir.</p>
+    </div>
+    <%= link_to "Kredi bekleyenleri yönet#{@waiting_for_credit_count.positive? ? " (#{@waiting_for_credit_count})" : ""}", waiting_credit_notifications_path, class: "btn btn-outline-primary text-nowrap" %>
+  </section>
+
+  <section class="card portal-card">
+    <div class="card-body p-4">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+        <h2 class="h4 fw-bold mb-0">SMS teslimatları</h2>
+        <div class="btn-group btn-group-sm">
+            <%= link_to "Tümü", notifications_path, class: "btn #{@status.blank? ? "btn-primary" : "btn-outline-primary"}" %>
+            <% Notification.statuses.keys.each do |status| %>
+              <% next if status == "waiting_for_credit" %>
+              <% label = status_label(status) %>
+              <%= link_to label, notifications_path(status: status), class: "btn #{@status == status ? "btn-primary" : "btn-outline-primary"}" %>
+            <% end %>
+        </div>
+        </div>
+      <%= form_with url: notifications_path, method: :get, local: true, class: "row g-2 mb-4" do |form| %>
+        <%= form.hidden_field :status, value: @status if @status.present? %>
+        <div class="col-md-4">
+          <%= form.label :phone, "Telefon parçası", class: "form-label small fw-semibold" %>
+          <%= form.search_field :phone, value: @phone_query, placeholder: "530555", class: "form-control" %>
+        </div>
+        <div class="col-md-4">
+          <%= form.label :payment_id, "PaymentIntent ID", class: "form-label small fw-semibold" %>
+          <%= form.search_field :payment_id, value: @payment_query, placeholder: "pi_...", class: "form-control" %>
+        </div>
+        <div class="col-md-4">
+          <%= form.label :event_id, "Stripe Event ID", class: "form-label small fw-semibold" %>
+          <%= form.search_field :event_id, value: @event_query, placeholder: "evt_...", class: "form-control" %>
+        </div>
+        <div class="col-12 d-flex gap-2">
+          <%= form.submit "Ara", class: "btn btn-primary" %>
+          <%= link_to "Filtreleri temizle", notifications_path, class: "btn btn-outline-secondary" %>
+        </div>
+      <% end %>
+      <% if @notifications.empty? %>
+        <p class="text-secondary mb-0">Kayıt bulunmuyor.</p>
+      <% else %>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Ödeme</th><th>Event</th><th>Tutar</th><th>Telefon</th><th>Durum</th><th>Deneme</th><th>Gönderim</th><th>Hata</th></tr></thead>
+            <tbody>
+              <% @notifications.each do |notification| %>
+                <tr>
+                  <td class="font-monospace small"><%= link_to notification.stripe_payment_intent_id, notification_path(notification), class: "text-decoration-none", target: "_blank", rel: "noopener" %></td>
+                  <td class="small"><%= notification.stripe_event_type %></td>
+                  <td><%= format("%.2f", notification.amount_cents.to_i / 100.0) %> <%= notification.currency %></td>
+                  <td><%= masked_phone(notification.customer_phone) %></td>
+                  <td><span class="badge rounded-pill <%= status_badge_class(notification.status) %>"><%= status_label(notification.status) %></span></td>
+                  <td><%= notification.attempts %></td>
+                  <td><%= notification.sent_at ? l(notification.sent_at, format: :short) : "—" %></td>
+                  <td><%= notification.failure_reason.presence || "—" %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% end %>
+    </div>
+  </section>
+</div>

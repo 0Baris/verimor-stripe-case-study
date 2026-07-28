@@ -1,0 +1,36 @@
+<div class="card portal-card auth-card">
+  <div class="card-body p-4 p-lg-5">
+    <img src="/brand_icon.png" alt="Verimor" width="56" height="56" class="rounded-circle mb-3">
+    <span class="badge text-bg-primary mb-3">Verimor Portal</span>
+    <h1 class="h3 fw-bold">Verimor hesabı oluştur</h1>
+    <p class="text-secondary mb-4">Demo hesabınız ve varsayılan SMS şablonunuz oluşturulur.</p>
+
+    <%= form_with url: register_path, method: :post, local: true do |form| %>
+      <div class="mb-3"><%= form.label :name, "İşletme adı", class: "form-label fw-semibold" %><%= form.text_field :name, value: @registration_attributes&.fetch(:name, nil), required: true, autofocus: true, class: "form-control" %></div>
+      <div class="mb-3"><%= form.label :email, "Email", class: "form-label fw-semibold" %><%= form.email_field :email, value: @registration_attributes&.fetch(:email, nil), required: true, autocomplete: "email", class: "form-control" %></div>
+      <div class="mb-3"><%= form.label :sms_sender_name, "SMS gönderen adı", class: "form-label fw-semibold" %><%= form.text_field :sms_sender_name, value: @registration_attributes&.fetch(:sms_sender_name, nil), maxlength: 11, required: true, class: "form-control" %></div>
+      <div class="mb-3"><%= form.label :password, "Şifre", class: "form-label fw-semibold" %><%= form.password_field :password, id: "registration-password", required: true, minlength: Auth::Password::MIN_LENGTH, pattern: "(?=.*\\p{Lu})(?=.*\\p{Nd})(?=.*[^\\p{L}\\p{N}\\s]).{#{Auth::Password::MIN_LENGTH},}", title: "En az 8 karakter; bir büyük harf, bir rakam ve bir özel karakter kullanın.", autocomplete: "new-password", class: "form-control" %><div class="form-text">En az 8 karakter; bir büyük harf, bir rakam ve bir özel karakter içermeli.</div></div>
+      <div class="mb-4"><%= form.label :password_confirmation, "Şifre tekrar", class: "form-label fw-semibold" %><%= form.password_field :password_confirmation, name: nil, id: "registration-password-confirmation", required: true, autocomplete: "new-password", class: "form-control" %><div class="form-text">Yalnızca tarayıcıda kontrol edilir; sunucuya gönderilmez.</div></div>
+      <%= form.submit "Kayıt ol", class: "btn btn-primary btn-lg w-100" %>
+    <% end %>
+
+    <p class="text-secondary text-center mt-4 mb-0">Zaten hesabınız var mı? <%= link_to "Giriş yapın", login_path, class: "link-primary fw-semibold" %></p>
+  </div>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const password = document.getElementById("registration-password");
+    const confirmation = document.getElementById("registration-password-confirmation");
+    if (!password || !confirmation) return;
+
+    const validateConfirmation = () => {
+      confirmation.setCustomValidity(
+        confirmation.value && confirmation.value !== password.value ? "Şifreler eşleşmiyor." : ""
+      );
+    };
+
+    password.addEventListener("input", validateConfirmation);
+    confirmation.addEventListener("input", validateConfirmation);
+  });
+</script>

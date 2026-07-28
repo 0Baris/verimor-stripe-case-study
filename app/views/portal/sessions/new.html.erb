@@ -1,0 +1,24 @@
+<div class="card portal-card auth-card">
+  <div class="card-body p-4 p-lg-5">
+    <img src="/brand_icon.png" alt="Verimor" width="56" height="56" class="rounded-circle mb-3">
+    <span class="badge text-bg-primary mb-3">Verimor Portal</span>
+    <h1 class="h3 fw-bold">Verimor’a giriş yap</h1>
+    <p class="text-secondary mb-4">Ödeme ve SMS bildirimlerini yönetmek için hesabınıza giriş yapın.</p>
+
+    <% if flash[:alert] %><div class="alert alert-danger"><%= flash[:alert] %></div><% end %>
+
+    <%= form_with url: login_path, method: :post, local: true do |form| %>
+      <div class="mb-3">
+        <%= form.label :email, "Email", class: "form-label fw-semibold" %>
+        <%= form.email_field :email, autocomplete: "email", required: true, autofocus: true, class: "form-control form-control-lg" %>
+      </div>
+      <div class="mb-4">
+        <%= form.label :password, "Şifre", class: "form-label fw-semibold" %>
+        <%= form.password_field :password, autocomplete: "current-password", required: true, class: "form-control form-control-lg" %>
+      </div>
+      <%= form.submit "Giriş yap", class: "btn btn-primary btn-lg w-100" %>
+    <% end %>
+
+    <p class="text-secondary text-center mt-4 mb-0">Hesabınız yok mu? <%= link_to "Kayıt olun", register_path, class: "link-primary fw-semibold" %></p>
+  </div>
+</div>

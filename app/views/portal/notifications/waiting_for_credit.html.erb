@@ -1,0 +1,90 @@
+<div class="d-flex flex-column gap-4">
+  <section class="d-flex justify-content-between align-items-end flex-wrap gap-3">
+    <div>
+      <p class="text-primary fw-semibold mb-2">Verimor paneli</p>
+      <h1 class="display-6 fw-bold mb-2"><%= Portal::Copy::CREDIT_RETRY.fetch(:WAITING_TITLE) %></h1>
+      <p class="text-secondary mb-0">Kredisi yetersiz olduğu için bekleyen SMS’leri buradan yönetebilirsiniz.</p>
+    </div>
+    <%= link_to "Tüm bildirimler", notifications_path, class: "btn btn-outline-secondary" %>
+  </section>
+
+  <section class="row g-3">
+    <div class="col-md-4"><div class="card portal-card h-100"><div class="card-body"><p class="text-secondary small mb-1">Mevcut demo kredi</p><p class="display-6 fw-bold mb-0"><%= @available_credits %></p></div></div></div>
+    <div class="col-md-4"><div class="card portal-card h-100"><div class="card-body"><p class="text-secondary small mb-1">Bekleyen SMS</p><p class="display-6 fw-bold mb-0"><%= @notifications.count %></p></div></div></div>
+    <div class="col-md-4"><div class="card portal-card h-100"><div class="card-body"><p class="text-secondary small mb-1">Kuyrukta olan SMS</p><p class="display-6 fw-bold mb-0"><%= @queued_count %></p></div></div></div>
+  </section>
+
+  <section class="card portal-card">
+    <div class="card-body p-4">
+      <h2 class="h5 fw-bold mb-2">Bekleyen SMS otomatik gönderimi</h2>
+      <p class="text-secondary small">Otomatik gönderim kapalıysa SMS’ler yalnızca manuel retry ile kuyruğa alınır. Süreyi aşan bildirimler otomatik gönderilmez.</p>
+      <%= form_with url: credit_waiting_settings_path, method: :patch, local: true, class: "row g-3 align-items-end" do |form| %>
+        <div class="col-md-6">
+          <div class="form-check form-switch">
+            <%= form.check_box :auto_send_credit_waiting_sms, { class: "form-check-input", role: "switch", checked: current_business.auto_send_credit_waiting_sms }, "1", "0" %>
+            <%= form.label :auto_send_credit_waiting_sms, "Kredi eklendiğinde uygun SMS’leri otomatik kuyruğa al", class: "form-check-label fw-semibold" %>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <%= form.label :credit_waiting_max_age_seconds, "Maksimum bekleme süresi", class: "form-label small fw-semibold" %>
+          <%= form.select :credit_waiting_max_age_seconds, options_for_select(@max_age_options.map { |label, value| [label, value] }, current_business.credit_waiting_max_age_seconds), {}, class: "form-select" %>
+        </div>
+        <div class="col-md-2">
+          <%= form.submit "Ayarları kaydet", class: "btn btn-primary w-100" %>
+        </div>
+      <% end %>
+      <p class="small mt-3 mb-0 <%= current_business.auto_send_credit_waiting_sms? ? "text-success" : "text-secondary" %>">
+        <%= current_business.auto_send_credit_waiting_sms? ? Portal::Copy::CREDIT_RETRY.fetch(:AUTO_SEND_ENABLED) : Portal::Copy::CREDIT_RETRY.fetch(:AUTO_SEND_DISABLED) %>
+      </p>
+    </div>
+  </section>
+
+  <section class="card portal-card">
+    <div class="card-body p-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+      <div>
+        <h2 class="h5 fw-bold mb-1">Toplu gönderim</h2>
+        <p class="text-secondary small mb-0">En eski kayıtlar önce alınır; yalnızca mevcut kredi kapasitesi kadar job kuyruğa eklenir.</p>
+      </div>
+      <%= button_to "Kredi kadarını kuyruğa al", retry_waiting_credit_notifications_path, method: :post, class: "btn btn-primary", disabled: @sendable_count.zero?, form: { data: { turbo: false } } %>
+    </div>
+  </section>
+
+  <section class="card portal-card">
+    <div class="card-body p-4">
+      <% if @notifications.empty? %>
+        <p class="text-secondary mb-0">Kredi bekleyen SMS bulunmuyor.</p>
+      <% else %>
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>Ödeme</th><th>Event ID</th><th>Event tipi</th><th>Tutar</th><th>Telefon</th><th>Deneme</th><th>Durum</th><th>Oluşturulma</th><th>Aksiyon</th></tr></thead>
+            <tbody>
+              <% @notifications.each do |notification| %>
+                <tr>
+                  <% queued = notification.sms_enqueued_at.present? %>
+                  <% expired = !queued && notification.created_at < Time.current - current_business.credit_waiting_max_age_seconds.to_i.seconds %>
+                  <td class="font-monospace small"><%= link_to notification.stripe_payment_intent_id, notification_path(notification), class: "text-decoration-none", target: "_blank", rel: "noopener" %></td>
+                  <td class="font-monospace small"><%= notification.stripe_event_id %></td>
+                  <td class="small"><%= notification.stripe_event_type %></td>
+                  <td><%= format("%.2f", notification.amount_cents.to_i / 100.0) %> <%= notification.currency %></td>
+                  <td><%= masked_phone(notification.customer_phone) %></td>
+                  <td><%= notification.attempts %></td>
+                  <td>
+                    <% if queued %>
+                      <span class="badge text-bg-primary"><%= Portal::Copy::CREDIT_RETRY.fetch(:QUEUED_LABEL) %></span>
+                    <% elsif expired %>
+                      <span class="badge text-bg-secondary"><%= Portal::Copy::CREDIT_RETRY.fetch(:EXPIRED_LABEL) %></span>
+                    <% else %>
+                      <span class="badge text-bg-info"><%= Portal::Copy::CREDIT_RETRY.fetch(:WAITING_LABEL) %></span>
+                    <% end %>
+                  </td>
+                  <td><%= l(notification.created_at, format: :short) %></td>
+                  <td><%= button_to Portal::Copy::CREDIT_RETRY.fetch(:RETRY_SINGLE), retry_credit_notification_path(notification), method: :post, disabled: (queued || expired), class: "btn btn-sm btn-outline-primary text-nowrap", form: { data: { turbo: false } } %></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      <% end %>
+    </div>
+  </section>
+</div>

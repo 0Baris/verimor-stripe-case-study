@@ -1,0 +1,16 @@
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-lg-6 text-center">
+      <div class="card border-0 shadow-sm">
+        <div class="card-body p-5">
+          <p class="text-primary fw-bold mb-2">404</p>
+          <h1 class="h3 mb-3"><%= Portal::Copy::NOT_FOUND_TITLE %></h1>
+          <p class="text-secondary mb-4">
+            <%= Portal::Copy::NOT_FOUND_MESSAGE %>
+          </p>
+          <%= link_to Portal::Copy::NOT_FOUND_BACK, notifications_path, class: "btn btn-primary" %>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

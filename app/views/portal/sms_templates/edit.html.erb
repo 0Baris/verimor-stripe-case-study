@@ -1,0 +1,40 @@
+<section class="card portal-card">
+  <div class="card-body p-4 p-lg-5">
+    <p class="text-primary fw-semibold mb-2">Verimor ayarları</p>
+    <h1 class="display-6 fw-bold">Webhook SMS şablonları</h1>
+    <p class="text-secondary">Her event için SMS gönderimini ayrı ayrı açıp kapatabilirsiniz. Webhook kapalı olsa bile Stripe event’i loglanmaya devam eder; yalnızca SMS gönderimi durur.</p>
+
+    <%= form_with url: sms_template_path, method: :put, local: true do |form| %>
+      <div class="mb-4">
+        <%= form.label :sender, "Gönderen adı", class: "form-label fw-semibold" %>
+        <%= form.text_field :sender, value: current_business.sms_sender_name, class: "form-control", maxlength: 11, required: true %>
+      </div>
+
+      <div class="row g-3">
+        <% @templates.each do |event_type, template| %>
+          <div class="col-12">
+            <div class="border rounded-4 p-3 p-lg-4">
+              <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
+                <div>
+                  <h2 class="h5 fw-bold mb-1"><%= event_type.to_s.humanize %></h2>
+                  <code class="small"><%= Stripe::WebhookEvent::TEMPLATE_EVENT_TYPES.key(event_type) %></code>
+                  <p class="small text-secondary mt-2 mb-0"><%= SmsTemplate.description_for(event_type) %></p>
+                </div>
+                <div class="form-check form-switch">
+                  <%= hidden_field_tag "templates[#{event_type}][active]", "0" %>
+                  <%= check_box_tag "templates[#{event_type}][active]", "1", template&.active?, class: "form-check-input", id: "template_#{event_type}_active" %>
+                  <%= label_tag "template_#{event_type}_active", "SMS aktif", class: "form-check-label small" %>
+                </div>
+              </div>
+              <%= text_area_tag "templates[#{event_type}][message]", template&.body, class: "form-control", rows: 2, required: true %>
+              <div class="form-text">Mesaj içinde <code><%= Sms::Template::AMOUNT_PLACEHOLDER %></code> bulunması zorunludur.</div>
+            </div>
+          </div>
+        <% end %>
+      </div>
+
+      <%= form.submit "Şablonları kaydet", class: "btn btn-primary mt-4" %>
+      <%= link_to "İptal", root_path, class: "btn btn-outline-secondary mt-4 ms-2" %>
+    <% end %>
+  </div>
+</section>
